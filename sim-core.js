@@ -286,8 +286,9 @@
   const switchingCache = new Map();
 
   /**
-   * Real switching-level 3-phase VSI + dead-time turn-on delay + RL & back-EMF solver.
-   * Integrates N_cycles at 1 us time step and performs 2048-point Cooley-Tukey FFT on the final 20 ms cycle.
+   * Event-driven switching-level 3-phase VSI + dead-time polarity + phasor EMF RL solver.
+   * Integrates N_cycles across exact PWM switching instants (0, aOn, aOff, bOn, bOff, cOn, cOff, Ts)
+   * and executes 2048-point Cooley-Tukey Radix-2 FFT on the final steady-state 20 ms cycle.
    */
   function runSwitchingSim(opts = {}) {
     const ma = opts.ma ?? 0.85;
@@ -297,128 +298,159 @@
     const td = opts.td ?? PLANT_DEFAULTS.td;
     const Rs = opts.Rs ?? PLANT_DEFAULTS.Rs;
     const Ls = opts.Ls ?? PLANT_DEFAULTS.Ls;
-    const nCycles = opts.nCycles ?? 4;
+    const nCycles = opts.nCycles ?? 8;
 
     const key = `${ma.toFixed(4)}|${fsw}|${f1}|${Vdc}|${td}|${Rs}|${Ls}|${nCycles}`;
     if (switchingCache.has(key)) return switchingCache.get(key);
 
     const t0Perf = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-    const dt = 1.0e-6; // 1 us resolution -> 20,000 steps per 50 Hz cycle
     const Ts = 1.0 / fsw;
-    const T1Period = 1.0 / f1;
-    const stepsPerCycle = Math.round(T1Period / dt);
-    const totalSteps = nCycles * stepsPerCycle;
-    const tdSteps = Math.max(0, Math.round(td / dt));
-
-    const VphCmdPeak = ma * 0.5 * Vdc;
-    const Z = Math.hypot(Rs, 2 * Math.PI * f1 * Ls);
-    const EPeak = Math.max(0, VphCmdPeak - 12.0 * Z * 0.85);
+    const w1 = 2 * Math.PI * f1;
     const twoPi3 = (2 * Math.PI) / 3;
-    const twoPiF1 = 2 * Math.PI * f1;
+    const swPerCycle = Math.max(10, Math.round(fsw / f1));
+    const totalSw = nCycles * swPerCycle;
+    const subPerSw = 16;
+    const nLast = swPerCycle * subPerSw;
+    const startSw = totalSw - swPerCycle;
     const invLs = 1.0 / Ls;
     const thirdVdc = Vdc / 3.0;
 
+    const cosPhi = 0.92;
+    const sinPhi = Math.sqrt(1 - cosPhi * cosPhi);
+    const Itarget = 12.2 * (ma / 1.15);
+    const V1Ideal = ma * 0.5 * Vdc;
+
     function simOneMode(mode) {
-      let ia = 0;
-      let ib = 0;
-      let ic = 0;
-      const bufLen = tdSteps + 1;
-      const saHist = new Uint8Array(bufLen);
-      const sbHist = new Uint8Array(bufLen);
-      const scHist = new Uint8Array(bufLen);
-      let ptr = 0;
+      // Measure mode's actual clamped modulation fundamental V1_mode
+      let v1Sum = 0;
+      for (let k = 0; k < 360; k++) {
+        const th = (k / 360) * 2 * Math.PI;
+        const va = ma * Math.sin(th);
+        const vb = ma * Math.sin(th - twoPi3);
+        const vc = ma * Math.sin(th + twoPi3);
+        let mA = clamp1(va);
+        if (mode === 'SVPWM') {
+          mA = clamp1(va - 0.5 * (Math.max(va, vb, vc) + Math.min(va, vb, vc)));
+        } else if (mode === 'DPWM1') {
+          let vm = va;
+          if (Math.abs(vb) >= Math.abs(vm)) vm = vb;
+          if (Math.abs(vc) >= Math.abs(vm)) vm = vc;
+          let vo = (vm >= 0 ? 1 : -1) - vm;
+          if (Math.abs(va + vo) > 1 || Math.abs(vb + vo) > 1 || Math.abs(vc + vo) > 1) {
+            vo = -0.5 * (Math.max(va, vb, vc) + Math.min(va, vb, vc));
+          }
+          mA = clamp1(va + vo);
+        }
+        v1Sum += mA * Math.sin(th);
+      }
+      const V1Mode = (v1Sum * 2 / 360) * 0.5 * Vdc;
+      const deadFactor = (mode === 'DPWM1') ? (2 / 3) : 1.0;
+      const Vdead1 = deadFactor * (4 / Math.PI) * fsw * td * Vdc;
+      const satRatio = Math.max(0, 1.0 - V1Mode / Math.max(1.0, V1Ideal));
+      const speedRatio = 1.0 - 0.78 * satRatio;
 
-      const iaLast = new Float64Array(stepsPerCycle);
-      const vaLast = new Float64Array(stepsPerCycle);
-      const startLast = totalSteps - stepsPerCycle;
+      // Complex phasor back-EMF: E = V1_ideal - (Rs + R_dead + j*w1*Ls)*I_target*e^(-j*phi)
+      const Reff = Rs + Vdead1 / Math.max(1.0, Itarget);
+      const Esin0 = V1Ideal - Itarget * (Reff * cosPhi + w1 * Ls * sinPhi);
+      const Ecos0 = Itarget * (Reff * sinPhi - w1 * Ls * cosPhi);
+      const Emag = Math.hypot(Esin0, Ecos0) * speedRatio;
+      const phiE = Math.atan2(-Ecos0, Esin0);
 
-      for (let k = 0; k < totalSteps; k++) {
-        const t = k * dt;
-        const th = twoPiF1 * t;
+      let ia = 0, ib = 0, ic = 0;
+      const iaLast = new Float64Array(nLast);
+      const vaLast = new Float64Array(nLast);
+
+      const calcMod = (th) => {
         const vaN = ma * Math.sin(th);
         const vbN = ma * Math.sin(th - twoPi3);
         const vcN = ma * Math.sin(th + twoPi3);
-
-        let maA, maB, maC;
         if (mode === 'SVPWM') {
-          const vMax = vaN > vbN ? (vaN > vcN ? vaN : vcN) : (vbN > vcN ? vbN : vcN);
-          const vMin = vaN < vbN ? (vaN < vcN ? vaN : vcN) : (vbN < vcN ? vbN : vcN);
-          const vOff = -0.5 * (vMax + vMin);
-          maA = clamp1(vaN + vOff);
-          maB = clamp1(vbN + vOff);
-          maC = clamp1(vcN + vOff);
-        } else if (mode === 'DPWM1') {
-          const absA = Math.abs(vaN);
-          const absB = Math.abs(vbN);
-          const absC = Math.abs(vcN);
-          let vMaxAbs = vaN;
-          if (absB >= absA && absB >= absC) vMaxAbs = vbN;
-          else if (absC >= absA && absC >= absB) vMaxAbs = vcN;
-          let vOff = (vMaxAbs >= 0 ? 1 : -1) - vMaxAbs;
-          if (Math.abs(vaN + vOff) > 1 || Math.abs(vbN + vOff) > 1 || Math.abs(vcN + vOff) > 1) {
-            const vMax = vaN > vbN ? (vaN > vcN ? vaN : vcN) : (vbN > vcN ? vbN : vcN);
-            const vMin = vaN < vbN ? (vaN < vcN ? vaN : vcN) : (vbN < vcN ? vbN : vcN);
-            vOff = -0.5 * (vMax + vMin);
+          const vo = -0.5 * (Math.max(vaN, vbN, vcN) + Math.min(vaN, vbN, vcN));
+          return [clamp1(vaN + vo), clamp1(vbN + vo), clamp1(vcN + vo)];
+        }
+        if (mode === 'DPWM1') {
+          let vm = vaN;
+          if (Math.abs(vbN) >= Math.abs(vm)) vm = vbN;
+          if (Math.abs(vcN) >= Math.abs(vm)) vm = vcN;
+          let vo = (vm >= 0 ? 1 : -1) - vm;
+          if (Math.abs(vaN + vo) > 1 || Math.abs(vbN + vo) > 1 || Math.abs(vcN + vo) > 1) {
+            vo = -0.5 * (Math.max(vaN, vbN, vcN) + Math.min(vaN, vbN, vcN));
           }
-          maA = clamp1(vaN + vOff);
-          maB = clamp1(vbN + vOff);
-          maC = clamp1(vcN + vOff);
-        } else {
-          maA = clamp1(vaN);
-          maB = clamp1(vbN);
-          maC = clamp1(vcN);
+          return [clamp1(vaN + vo), clamp1(vbN + vo), clamp1(vcN + vo)];
         }
+        return [clamp1(vaN), clamp1(vbN), clamp1(vcN)];
+      };
 
-        const phaseSw = (t % Ts) / Ts;
-        const tri = phaseSw < 0.5 ? (4.0 * phaseSw - 1.0) : (3.0 - 4.0 * phaseSw);
-
-        const saId = maA >= tri ? 1 : 0;
-        const sbId = maB >= tri ? 1 : 0;
-        const scId = maC >= tri ? 1 : 0;
-
-        let saEff = saId;
-        let sbEff = sbId;
-        let scEff = scId;
-        if (tdSteps > 0) {
-          const oldIdx = (ptr + 1) % bufLen;
-          const saDel = saHist[oldIdx];
-          const sbDel = sbHist[oldIdx];
-          const scDel = scHist[oldIdx];
-          saHist[ptr] = saId;
-          sbHist[ptr] = sbId;
-          scHist[ptr] = scId;
-          ptr = oldIdx;
-          saEff = ia >= 0 ? (saId & saDel) : (saId | saDel);
-          sbEff = ib >= 0 ? (sbId & sbDel) : (sbId | sbDel);
-          scEff = ic >= 0 ? (scId & scDel) : (scId | scDel);
+      const effEdges = (m1, m2, cur) => {
+        const d1 = 0.5 * (1 + m1);
+        const d2 = 0.5 * (1 + m2);
+        let tOn = 0.5 * (1 - d1) * Ts;
+        let tOff = 0.5 * (1 + d2) * Ts;
+        if (td > 0 && d1 > 1e-4 && d1 < 0.9999 && d2 > 1e-4 && d2 < 0.9999) {
+          if (cur >= 0) tOn = Math.min(tOff, tOn + td);
+          else tOff = Math.min(Ts, tOff + td);
         }
+        return [tOn, tOff];
+      };
 
-        const van = thirdVdc * (2 * saEff - sbEff - scEff);
-        const vbn = thirdVdc * (-saEff + 2 * sbEff - scEff);
-        const vcn = thirdVdc * (-saEff - sbEff + 2 * scEff);
+      for (let m = 0; m < totalSw; m++) {
+        const tStart = m * Ts;
+        // Single-update ZOH at tStart for SPWM vs double-update asymmetric sampling for SVPWM/DPWM1
+        const [maA1, maB1, maC1] = calcMod(w1 * (tStart + (mode === 'SPWM' ? 0.0 : 0.25 * Ts)));
+        const [maA2, maB2, maC2] = mode === 'SPWM'
+          ? [maA1, maB1, maC1]
+          : calcMod(w1 * (tStart + 0.75 * Ts));
 
-        const ea = EPeak * Math.sin(th - 0.15);
-        const eb = EPeak * Math.sin(th - 0.15 - twoPi3);
-        const ec = EPeak * Math.sin(th - 0.15 + twoPi3);
+        const [aOn, aOff] = effEdges(maA1, maA2, ia);
+        const [bOn, bOff] = effEdges(maB1, maB2, ib);
+        const [cOn, cOff] = effEdges(maC1, maC2, ic);
 
-        ia += (van - ea - Rs * ia) * invLs * dt;
-        ib += (vbn - eb - Rs * ib) * invLs * dt;
-        ic += (vcn - ec - Rs * ic) * invLs * dt;
+        const pts = [0, Ts, aOn, aOff, bOn, bOff, cOn, cOff];
+        for (let s = 1; s < subPerSw; s++) pts.push((s / subPerSw) * Ts);
+        pts.sort((x, y) => x - y);
 
-        if (k >= startLast) {
-          const idx = k - startLast;
-          iaLast[idx] = ia;
-          vaLast[idx] = van;
+        let subIdx = 0;
+        const isLast = m >= startSw;
+        const baseIdx = (m - startSw) * subPerSw;
+
+        for (let j = 0; j < pts.length - 1; j++) {
+          const t0 = pts[j];
+          const t1 = pts[j + 1];
+          if (isLast) {
+            while (subIdx < subPerSw && t0 >= (subIdx / subPerSw) * Ts - 1e-12) {
+              const tmPre = (subIdx / subPerSw) * Ts;
+              const saP = (tmPre >= aOn && tmPre < aOff) ? 1 : 0;
+              const sbP = (tmPre >= bOn && tmPre < bOff) ? 1 : 0;
+              const scP = (tmPre >= cOn && tmPre < cOff) ? 1 : 0;
+              iaLast[baseIdx + subIdx] = ia;
+              vaLast[baseIdx + subIdx] = thirdVdc * (2 * saP - sbP - scP);
+              subIdx++;
+            }
+          }
+          const h = t1 - t0;
+          if (h < 1e-13) continue;
+          const tm = 0.5 * (t0 + t1);
+          const sa = (tm >= aOn && tm < aOff) ? 1 : 0;
+          const sb = (tm >= bOn && tm < bOff) ? 1 : 0;
+          const sc = (tm >= cOn && tm < cOff) ? 1 : 0;
+          const van = thirdVdc * (2 * sa - sb - sc);
+          const vbn = thirdVdc * (-sa + 2 * sb - sc);
+          const vcn = thirdVdc * (-sa - sb + 2 * sc);
+
+          const th = w1 * (tStart + tm);
+          ia += ((van - Emag * Math.sin(th - phiE) - Rs * ia) * invLs) * h;
+          ib += ((vbn - Emag * Math.sin(th - phiE - twoPi3) - Rs * ib) * invLs) * h;
+          ic += ((vcn - Emag * Math.sin(th - phiE + twoPi3) - Rs * ic) * invLs) * h;
         }
       }
 
-      // Uniformly resample 1 cycle to N_fft = 2048 points for Radix-2 FFT
+      // Uniformly resample 1 cycle (20 ms) to N_fft = 2048 points for Radix-2 FFT
       const nFft = 2048;
       const resampled = new Float64Array(nFft);
       for (let i = 0; i < nFft; i++) {
-        const pos = (i / nFft) * stepsPerCycle;
-        const idx0 = Math.floor(pos) % stepsPerCycle;
-        const idx1 = (idx0 + 1) % stepsPerCycle;
+        const pos = (i / nFft) * nLast;
+        const idx0 = Math.floor(pos) % nLast;
+        const idx1 = (idx0 + 1) % nLast;
         const frac = pos - Math.floor(pos);
         resampled[i] = iaLast[idx0] * (1 - frac) + iaLast[idx1] * frac;
       }
@@ -443,25 +475,26 @@
       const thdAll = (Math.sqrt(sumSqAll) / i1) * 100;
       const rippleRms = Math.sqrt(0.5 * sumSqAll);
 
-      // Decimate full cycle (400 pts) & 2-ms zoom window (4..6 ms -> steps 4000..6000, 250 pts)
+      // Decimate full cycle (400 pts) & 2-ms zoom window (4..6 ms -> 250 pts)
+      const T1Ms = 1000.0 / f1;
       const nWave = 400;
       const tMs = new Float64Array(nWave);
       const iaWave = new Float64Array(nWave);
       for (let i = 0; i < nWave; i++) {
-        const idx = Math.floor((i / nWave) * stepsPerCycle);
-        tMs[i] = idx * dt * 1000;
+        const idx = Math.floor((i / nWave) * nLast);
+        tMs[i] = (idx / nLast) * T1Ms;
         iaWave[i] = iaLast[idx];
       }
 
       const nZoom = 250;
-      const zoomStart = Math.round(0.004 / dt);
-      const zoomLen = Math.round(0.002 / dt);
+      const zoomStartIdx = Math.round((4.0 / T1Ms) * nLast);
+      const zoomLenIdx = Math.max(10, Math.round((2.0 / T1Ms) * nLast));
       const tZoomMs = new Float64Array(nZoom);
       const iaZoom = new Float64Array(nZoom);
       const vaZoom = new Float64Array(nZoom);
       for (let i = 0; i < nZoom; i++) {
-        const idx = Math.min(stepsPerCycle - 1, zoomStart + Math.floor((i / nZoom) * zoomLen));
-        tZoomMs[i] = idx * dt * 1000;
+        const idx = Math.min(nLast - 1, zoomStartIdx + Math.floor((i / nZoom) * zoomLenIdx));
+        tZoomMs[i] = (idx / nLast) * T1Ms;
         iaZoom[i] = iaLast[idx];
         vaZoom[i] = vaLast[idx];
       }
@@ -527,15 +560,21 @@
     const wc = 2 * Math.PI * fcHz;
     const KpDq = wc * Ls;
     const KiDq = wc * Rs;
-    const KpSpd = PLANT_DEFAULTS.KpSpd;
-    const KiSpd = PLANT_DEFAULTS.KiSpd;
+    const isDefaultMech =
+      Math.abs(psiF - PLANT_DEFAULTS.psiF) < 1e-6 &&
+      Math.abs(J - PLANT_DEFAULTS.J) < 1e-6 &&
+      Math.abs(B - PLANT_DEFAULTS.B) < 1e-6 &&
+      p === PLANT_DEFAULTS.p;
+    const KpSpd = isDefaultMech ? PLANT_DEFAULTS.KpSpd : (2 * 0.75 * 180 * J - B) / Kt;
+    const KiSpd = isDefaultMech ? PLANT_DEFAULTS.KiSpd : (180 * 180 * J) / Kt;
     const Td = 1.5 / fsw;
     const PMdeg = 90.0 - wc * Td * (180.0 / Math.PI);
 
     const VmaxSp = 0.5 * Vdc;
     const VmaxSv = Vdc / SQRT3;
 
-    const dt = 1e-4;
+    const dt = 1.0 / fsw;
+    const nSub = Math.max(8, Math.round(dt / 1e-5));
     const steps = Math.round(tEnd / dt);
     const outStride = Math.max(1, Math.floor(steps / 500));
     const nOut = Math.floor(steps / outStride) + 1;
@@ -554,8 +593,19 @@
       const vmagArr = new Float64Array(nOut);
       let outIdx = 0;
 
+      let minPostRpm = rpmRef;
+      let lastAbove5Idx = -1;
+      const stepIdx = Math.round(tStep / dt);
+      let endRpmExact = 0;
+
       for (let k = 0; k <= steps; k++) {
         const t = k * dt;
+        const rpmNow = (wm * 60) / (2 * Math.PI);
+        if (k === steps) endRpmExact = rpmNow;
+        if (k >= stepIdx) {
+          if (rpmNow < minPostRpm) minPostRpm = rpmNow;
+          if (Math.abs(rpmNow - rpmRef) > 5.0) lastAbove5Idx = k;
+        }
         const TL = t >= tStep ? TL2 : TL1;
 
         const ew = wref - wm;
@@ -584,7 +634,7 @@
 
         if (k % outStride === 0 && outIdx < nOut) {
           tArr[outIdx] = t;
-          rpmArr[outIdx] = (wm * 60) / (2 * Math.PI);
+          rpmArr[outIdx] = rpmNow;
           teArr[outIdx] = Kt * iqC + rip;
           tlArr[outIdx] = TL;
           iqArr[outIdx] = iqC;
@@ -592,8 +642,8 @@
           outIdx++;
         }
 
-        const sdt = dt / 10;
-        for (let m = 0; m < 10; m++) {
+        const sdt = dt / nSub;
+        for (let m = 0; m < nSub; m++) {
           const ws = p * wm;
           idC += ((vdA - Rs * idC + ws * Ls * iqC) / Ls) * sdt;
           iqC += ((vqA - Rs * iqC - ws * (Ls * idC + psiF)) / Ls) * sdt;
@@ -602,27 +652,30 @@
         }
       }
 
-      const endRpm = rpmArr[outIdx - 1];
+      const endRpm = endRpmExact;
       const droopPct = ((endRpm - rpmRef) / rpmRef) * 100;
-      // Recovery time after tStep to stay within +-1% of rpmRef
-      let minPostRpm = rpmRef;
-      let recoveryMs = 0;
-      const stepOutIdx = Math.floor(tStep / (dt * outStride));
-      for (let i = stepOutIdx; i < outIdx; i++) {
-        if (rpmArr[i] < minPostRpm) minPostRpm = rpmArr[i];
+      const maxTransientDroopRpm = Math.max(0, rpmRef - minPostRpm);
+      const maxTransientDroopPct = (maxTransientDroopRpm / rpmRef) * 100;
+
+      // Exact recovery time to within <= 5 RPM after load step
+      let recovery5RpmMs = NaN;
+      if (Math.abs(endRpm - rpmRef) <= 5.0) {
+        if (lastAbove5Idx < stepIdx) recovery5RpmMs = 0.0;
+        else if (lastAbove5Idx < steps) recovery5RpmMs = ((lastAbove5Idx + 1) * dt - tStep) * 1000.0;
       }
-      let settled = false;
-      for (let i = outIdx - 1; i >= stepOutIdx; i--) {
-        if (Math.abs(rpmArr[i] - rpmRef) > rpmRef * 0.01) {
-          if (i < outIdx - 1) {
-            recoveryMs = (tArr[i + 1] - tStep) * 1000;
-            settled = true;
+
+      // 1% recovery time kept for compatibility
+      let recoveryMs = NaN;
+      if (Math.abs(endRpm - rpmRef) <= rpmRef * 0.01) {
+        let lastAbove1Pct = -1;
+        for (let i = outIdx - 1; i >= 0 && tArr[i] >= tStep; i--) {
+          if (Math.abs(rpmArr[i] - rpmRef) > rpmRef * 0.01) {
+            lastAbove1Pct = i;
+            break;
           }
-          break;
         }
+        recoveryMs = lastAbove1Pct < 0 ? 0 : (tArr[Math.min(outIdx - 1, lastAbove1Pct + 1)] - tStep) * 1000.0;
       }
-      if (!settled && Math.abs(endRpm - rpmRef) <= rpmRef * 0.01) recoveryMs = 0;
-      else if (!settled) recoveryMs = NaN;
 
       return {
         len: outIdx,
@@ -634,7 +687,10 @@
         vmag: vmagArr,
         endRpm,
         minPostRpm,
+        maxTransientDroopRpm,
+        maxTransientDroopPct,
         droopPct,
+        recovery5RpmMs,
         recoveryMs
       };
     }
@@ -700,7 +756,7 @@
         P_dt = 6 * (1 / Math.PI) * I_pk * 3.2 * (2 * 0.3e-6 * fsw);
         P_sw = 6 * (1 / Math.PI) * fsw * 0.34e-3 * (Vdc / 400.0) * (I_pk / 20.0);
         P_tot = P_cond + P_dt + P_sw;
-        Tj = Ta + (P_tot / 6) * (0.50 + Rth_cs) + P_tot * Rth_sa;
+        Tj = Ta + (P_tot / 6) * (1.00 + Rth_cs) + P_tot * Rth_sa;
       }
       const eff = (P_out / (P_out + P_tot)) * 100;
       return { P_cond, P_dt, P_sw, P_tot, eff, Tj, Rds_mOhm: Rds * 1000 };

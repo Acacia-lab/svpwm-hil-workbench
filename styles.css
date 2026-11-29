@@ -409,6 +409,73 @@ input[type="range"] {
 .data-table tr.row-sv { background: #F0F9FF; }
 .data-table tr.row-sic { background: #ECFDF5; }
 
+.data-table.compact {
+  font-size: 11px;
+}
+.data-table.compact th {
+  font-size: 10.5px;
+  padding: 0.36rem 0.42rem;
+}
+.data-table.compact td {
+  padding: 0.38rem 0.42rem;
+}
+
+/* 6-Switch Bridge Strip (Tab 0) */
+.bridge-strip {
+  background: #0F172A;
+  border-top: 1px solid #1E293B;
+  padding: 0.45rem 0.65rem;
+  color: #E2E8F0;
+}
+.bridge-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.38rem;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.bridge-meta strong { color: #38BDF8; }
+.bridge-meta span { color: #94A3B8; }
+.bridge-legs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+.leg-box {
+  background: #162032;
+  border: 1px solid #263445;
+  border-radius: 3px;
+  padding: 0.28rem 0.42rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  font-family: var(--mono);
+  font-size: 10.5px;
+}
+.leg-name {
+  font-weight: 700;
+  color: #CBD5E1;
+}
+.sw-chip {
+  padding: 0.1rem 0.32rem;
+  border-radius: 2px;
+  font-weight: 700;
+}
+.sw-chip.on {
+  background: rgba(52, 211, 153, 0.2);
+  color: #34D399;
+  border: 1px solid #059669;
+}
+.sw-chip.off {
+  background: #0B1117;
+  color: #64748B;
+  border: 1px solid #1E293B;
+}
+
 .tag-sp { color: #B91C1C; font-weight: 700; }
 .tag-sv { color: #0369A1; font-weight: 700; }
 .tag-sic { color: #047857; font-weight: 700; }

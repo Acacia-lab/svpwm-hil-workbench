@@ -29,8 +29,11 @@
     // Tab 0: Vector không gian & 7 đoạn
     t1MagV: 160.0,
     t1AngDeg: 25.0,
+    t1SpeedDegPerSec: 30,
     t1Sweep: false,
     t1Drag: false,
+    t1ActiveSeg: 1,
+    t1SegBounds: [],
 
     // Tab 1: Sóng mang & Thứ tự không
     t2Scheme: 'svpwm',
@@ -149,7 +152,7 @@
   // =========================================================================
   function renderTab0(dt) {
     if (state.t1Sweep) {
-      state.t1AngDeg = (state.t1AngDeg + dt * 28) % 360;
+      state.t1AngDeg = (state.t1AngDeg + dt * state.t1SpeedDegPerSec) % 360;
       $('#sl1Ang').value = state.t1AngDeg.toFixed(1);
     }
 
@@ -163,8 +166,9 @@
     const vBeta = state.t1MagV * Math.sin(rad);
     const res = C.computeSVPWM(vAlpha, vBeta, Vdc, TsUs);
 
-    $('#lbl1Mag').textContent = `${fmt(state.t1MagV, 1)} V (${fmt(state.t1MagV / vLinMax, 3)} pu)`;
+    $('#lbl1Mag').textContent = `${fmt(state.t1MagV, 2)} V (${fmt(state.t1MagV / vLinMax, 3)} pu)`;
     $('#lbl1Ang').textContent = `${fmt(state.t1AngDeg, 1)}°`;
+    $('#lbl1Speed').textContent = `${state.t1SpeedDegPerSec}°/s`;
     $('#meta1Hex').textContent =
       `Sector ${res.sector} · V_DC/√3 = ${fmt(vLinMax, 2)} V` +
       (res.overmodulated ? ' · [QUÁ ĐIỀU CHẾ]' : '');
@@ -174,9 +178,14 @@
     $('#td1Vab').textContent = `${fmt(vAlpha, 2)} / ${fmt(vBeta, 2)}`;
     $('#td1U123').textContent = `${fmt(res.u1, 1)} / ${fmt(res.u2, 1)} / ${fmt(res.u3, 1)}`;
     $('#td1XYZ').textContent = `${fmt(res.X, 2)} / ${fmt(res.Y, 2)} / ${fmt(res.Z, 2)}`;
-    $('#td1T120').textContent = `${fmt(res.T1, 2)} / ${fmt(res.T2, 2)} / ${fmt(res.T0, 2)}`;
+    const p1 = (res.T1 / TsUs) * 100;
+    const p2 = (res.T2 / TsUs) * 100;
+    const p0 = (res.T0 / TsUs) * 100;
+    $('#td1T120').textContent =
+      `${fmt(res.T1, 2)} / ${fmt(res.T2, 2)} / ${fmt(res.T0, 2)} (${fmt(p1, 1)}% / ${fmt(p2, 1)}% / ${fmt(p0, 1)}%)`;
     $('#td1Duty').textContent = `${fmt(res.da * 100, 2)} / ${fmt(res.db * 100, 2)} / ${fmt(res.dc * 100, 2)}`;
     $('#td1Vrec').textContent = `${fmt(res.vaRec, 2)} / ${fmt(res.vbRec, 2)}`;
+    $('#td1VabAvg').textContent = `${fmt(res.vabRec, 2)} V`;
     $('#td1Err').textContent = res.errMag.toExponential(2);
 
     // 1. Lục giác vector không gian (560x420)
@@ -289,27 +298,47 @@
       const p1y = cy + Math.sin(rad1) * ((res.T1 / TsUs) * R);
       const p2x = cx + Math.cos(rad2) * ((res.T2 / TsUs) * R);
       const p2y = cy + Math.sin(rad2) * ((res.T2 / TsUs) * R);
-      const tipR = Math.min(1.0, state.t1MagV / vHexMax) * R;
-      const tipX = cx + Math.cos(-rad) * tipR;
-      const tipY = cy + Math.sin(-rad) * tipR;
+      // Reconstructed endpoint (lies cleanly on hexagon edge when overmodulated)
+      const recX = cx + (res.vaRec / vHexMax) * R;
+      const recY = cy - (res.vbRec / vHexMax) * R;
+      // Commanded endpoint
+      const cmdX = cx + Math.cos(-rad) * ((state.t1MagV / vHexMax) * R);
+      const cmdY = cy + Math.sin(-rad) * ((state.t1MagV / vHexMax) * R);
 
+      // Parallelogram always closes onto reconstructed (vaRec, vbRec)
       ctx.save();
       ctx.setLineDash([4, 3]);
       ctx.strokeStyle = '#64748B';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.moveTo(p1x, p1y);
-      ctx.lineTo(tipX, tipY);
+      ctx.lineTo(recX, recY);
       ctx.lineTo(p2x, p2y);
       ctx.stroke();
       ctx.restore();
 
       drawArrow(ctx, cx, cy, p1x, p1y, SCOPE.grn, 2.2, 8);
       drawArrow(ctx, cx, cy, p2x, p2y, SCOPE.sv, 2.2, 8);
-      drawArrow(ctx, cx, cy, tipX, tipY, SCOPE.amb, 2.8, 10);
+
+      if (res.overmodulated) {
+        // Commanded V_ref as dashed amber arrow extending past boundary
+        ctx.save();
+        ctx.setLineDash([5, 3]);
+        ctx.strokeStyle = SCOPE.amb;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cmdX, cmdY);
+        ctx.stroke();
+        ctx.restore();
+        // Solid cyan-white reconstructed vector on hexagon boundary
+        drawArrow(ctx, cx, cy, recX, recY, SCOPE.textHi, 2.6, 9);
+      } else {
+        drawArrow(ctx, cx, cy, cmdX, cmdY, SCOPE.amb, 2.8, 10);
+      }
 
       ctx.beginPath();
-      ctx.arc(tipX, tipY, 5.5, 0, Math.PI * 2);
+      ctx.arc(cmdX, cmdY, 5.5, 0, Math.PI * 2);
       ctx.fillStyle = SCOPE.bg;
       ctx.fill();
       ctx.lineWidth = 2.2;
@@ -319,14 +348,20 @@
       ctx.font = '11px Consolas, monospace';
       ctx.textAlign = 'left';
       ctx.fillStyle = SCOPE.sv;
-      ctx.fillText(`-- Giới hạn SVPWM: ${fmt(vLinMax, 1)} V`, 14, 18);
+      ctx.fillText(`-- Giới hạn SVPWM: ${fmt(vLinMax, 2)} V`, 14, 18);
       ctx.fillStyle = SCOPE.sp;
-      ctx.fillText(`-- Giới hạn SPWM:  ${fmt(0.5 * Vdc, 1)} V`, 14, 34);
+      ctx.fillText(`-- Giới hạn SPWM:  ${fmt(0.5 * Vdc, 2)} V`, 14, 34);
       ctx.fillStyle = SCOPE.amb;
-      ctx.fillText(`Vref = (${fmt(vAlpha, 1)}; ${fmt(vBeta, 1)}) V`, 14, h - 14);
+      ctx.fillText(
+        res.overmodulated
+          ? `Vref = (${fmt(vAlpha, 1)}; ${fmt(vBeta, 1)}) V [Bão hòa biên]`
+          : `Vref = (${fmt(vAlpha, 1)}; ${fmt(vBeta, 1)}) V`,
+        14,
+        h - 14
+      );
     }
 
-    // 2. Giản đồ xung kích 7 đoạn (560x420)
+    // 2. Giản đồ xung kích 7 đoạn (560x340) + Đồng bộ 6 khóa bán dẫn S1-S6
     const lBox = setupCanvas($('#cv1Logic'));
     if (lBox) {
       const { ctx, w, h } = lBox;
@@ -339,23 +374,30 @@
       ctx.fillStyle = SCOPE.textHi;
       ctx.font = '700 11px Consolas, monospace';
       ctx.textAlign = 'left';
-      ctx.fillText(`CHU KỲ TRÍCH MẪU Ts = ${fmt(TsUs, 1)} µs (7 ĐOẠN ĐỐI XỨNG)`, left, 20);
+      ctx.fillText(`CHU KỲ TRÍCH MẪU Ts = ${fmt(TsUs, 1)} µs (7 ĐOẠN ĐỐI XỨNG)`, left, 18);
 
       let cx = left;
-      const segY = 30;
-      const segH = 34;
+      const segY = 26;
+      const segH = 26;
+      state.t1SegBounds = [];
+      const activeIdx = Math.max(0, Math.min(res.seq.length - 1, state.t1ActiveSeg));
+
       res.seq.forEach((seg, idx) => {
         const sw = (seg.dur / TsUs) * pw;
+        state.t1SegBounds.push({ idx, x0: cx, x1: cx + sw, seg });
         const isZ = idx === 0 || idx === 3 || idx === 6;
         const is1 = idx === 1 || idx === 5;
-        ctx.fillStyle = isZ ? '#1E293B' : is1 ? 'rgba(52, 211, 153, 0.22)' : 'rgba(56, 189, 248, 0.22)';
+        const isSel = idx === activeIdx;
+        ctx.fillStyle = isSel
+          ? 'rgba(245, 158, 11, 0.32)'
+          : isZ ? '#1E293B' : is1 ? 'rgba(52, 211, 153, 0.22)' : 'rgba(56, 189, 248, 0.22)';
         ctx.fillRect(cx, segY, sw, segH);
-        ctx.strokeStyle = '#334155';
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = isSel ? SCOPE.amb : '#334155';
+        ctx.lineWidth = isSel ? 1.8 : 1;
         ctx.strokeRect(cx, segY, sw, segH);
 
         if (sw >= 22) {
-          ctx.fillStyle = isZ ? SCOPE.text : SCOPE.textHi;
+          ctx.fillStyle = isSel ? SCOPE.amb : (isZ ? SCOPE.text : SCOPE.textHi);
           ctx.font = '700 10.5px Consolas, monospace';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
@@ -363,10 +405,10 @@
         }
         ctx.save();
         ctx.setLineDash([2, 3]);
-        ctx.strokeStyle = '#1E293B';
+        ctx.strokeStyle = isSel ? 'rgba(245, 158, 11, 0.45)' : '#1E293B';
         ctx.beginPath();
         ctx.moveTo(cx, segY + segH);
-        ctx.lineTo(cx, h - 28);
+        ctx.lineTo(cx, h - 22);
         ctx.stroke();
         ctx.restore();
 
@@ -374,21 +416,50 @@
       });
       ctx.textBaseline = 'alphabetic';
 
+      // Cập nhật bảng trạng thái cầu H 6 van S1-S6 theo đoạn được chọn
+      const curSeg = res.seq[activeIdx];
+      const curVec = C.BASE_VECTORS[curSeg.vec];
+      const nextSeg = res.seq[(activeIdx + 1) % res.seq.length];
+      const nextVec = C.BASE_VECTORS[nextSeg.vec];
+      const hamming =
+        Math.abs(curVec.bits[0] - nextVec.bits[0]) +
+        Math.abs(curVec.bits[1] - nextVec.bits[1]) +
+        Math.abs(curVec.bits[2] - nextVec.bits[2]);
+      const setSw = (id, isOn) => {
+        const el = $(id);
+        if (!el) return;
+        const lbl = id.replace('#sw', '');
+        el.textContent = `${lbl}: ${isOn ? 'ON' : 'OFF'}`;
+        el.className = `sw-chip ${isOn ? 'on' : 'off'}`;
+      };
+      const [sa, sb, sc] = curVec.bits;
+      setSw('#swS1', sa === 1); setSw('#swS4', sa === 0);
+      setSw('#swS3', sb === 1); setSw('#swS6', sb === 0);
+      setSw('#swS5', sc === 1); setSw('#swS2', sc === 0);
+      const bTitle = $('#bridgeSegTitle');
+      if (bTitle) bTitle.textContent = `Đoạn ${activeIdx + 1}/7: ${curVec.name} (${sa},${sb},${sc}) · ${fmt(curSeg.dur, 2)} µs`;
+      const bHam = $('#bridgeHamming');
+      if (bHam) {
+        bHam.textContent = activeIdx < 6
+          ? `Chuyển sang ${nextVec.name}: ΔHamming = ${hamming} (${hamming === 1 ? 'đảo đúng 1 nhánh' : 'giữ nguyên'})`
+          : `Cuối chu kỳ Ts → lặp đối xứng sang V0`;
+      }
+
       const gates = [
-        { name: 'Xung Sa', d: res.da, col: SCOPE.sv,  yTop: 84,  h: 48 },
-        { name: 'Xung Sb', d: res.db, col: SCOPE.grn, yTop: 150, h: 48 },
-        { name: 'Xung Sc', d: res.dc, col: SCOPE.sp,  yTop: 216, h: 48 }
+        { name: 'Xung Sa', d: res.da, col: SCOPE.sv,  yTop: 64,  h: 38 },
+        { name: 'Xung Sb', d: res.db, col: SCOPE.grn, yTop: 112, h: 38 },
+        { name: 'Xung Sc', d: res.dc, col: SCOPE.sp,  yTop: 160, h: 38 }
       ];
       gates.forEach((g) => {
         ctx.fillStyle = g.col;
         ctx.font = '700 11px Consolas, monospace';
         ctx.textAlign = 'left';
-        ctx.fillText(g.name, 8, g.yTop + 20);
+        ctx.fillText(g.name, 8, g.yTop + 15);
         ctx.fillStyle = SCOPE.text;
         ctx.font = '10px Consolas, monospace';
-        ctx.fillText(`${fmt(g.d * 100, 1)}%`, 8, g.yTop + 36);
+        ctx.fillText(`${fmt(g.d * 100, 1)}%`, 8, g.yTop + 30);
 
-        const yHi = g.yTop + 6;
+        const yHi = g.yTop + 5;
         const yLo = g.yTop + g.h - 4;
         const onW = g.d * pw;
         const offSide = (pw - onW) / 2;
@@ -410,8 +481,8 @@
       });
 
       // Điện áp dây Vab(t)
-      const vTop = 292;
-      const vH = 92;
+      const vTop = 224;
+      const vH = 90;
       const vMid = vTop + vH / 2;
       drawGrid(ctx, left, vTop, pw, vH, 8, 4);
 
@@ -457,9 +528,9 @@
       ctx.fillText(`Trung bình <Vab> = ${fmt(res.vabRec, 2)} V`, right, vTop - 6);
       ctx.fillStyle = SCOPE.text;
       ctx.textAlign = 'center';
-      ctx.fillText('0', left, h - 10);
-      ctx.fillText('Ts / 2', left + pw / 2, h - 10);
-      ctx.fillText(`Ts (${fmt(TsUs, 0)} µs)`, right - 22, h - 10);
+      ctx.fillText('0', left, h - 8);
+      ctx.fillText('Ts / 2', left + pw / 2, h - 8);
+      ctx.fillText(`Ts (${fmt(TsUs, 0)} µs)`, right - 22, h - 8);
     }
   }
 
@@ -480,13 +551,13 @@
       const dy = -(y - cy);
       let deg = (Math.atan2(dy, dx) * 180) / Math.PI;
       if (deg < 0) deg += 360;
-      const mag = Math.max(20, Math.min(Math.floor(vHexMax), (Math.hypot(dx, dy) / R) * vHexMax));
+      const mag = Math.max(20, Math.min(vHexMax, (Math.hypot(dx, dy) / R) * vHexMax));
       state.t1Sweep = false;
       $('#btn1Sweep').textContent = 'Tự động quét góc: TẮT';
       $('#btn1Sweep').classList.remove('active');
       state.t1AngDeg = deg;
       state.t1MagV = mag;
-      $('#sl1Mag').value = Math.round(mag);
+      $('#sl1Mag').value = mag.toFixed(2);
       $('#sl1Ang').value = deg.toFixed(1);
     };
     cv.addEventListener('pointerdown', (e) => {
@@ -655,13 +726,21 @@
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
+      // Vòng tròn giới hạn tuyến tính SPWM (1,00 pu) & SVPWM (2/√3 = 1,1547 pu)
       ctx.save();
       ctx.setLineDash([4, 3]);
       ctx.beginPath();
       ctx.arc(cx, cy, 1.0 * scaleR, 0, Math.PI * 2);
-      ctx.strokeStyle = '#475569';
+      ctx.strokeStyle = SCOPE.sp;
+      ctx.lineWidth = 1.3;
       ctx.stroke();
       ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, (2 / C.SQRT3) * scaleR, 0, Math.PI * 2);
+      ctx.strokeStyle = SCOPE.sv;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
 
       ctx.beginPath();
       samples.forEach((s, i) => {
@@ -685,12 +764,12 @@
       ctx.lineWidth = 2.2;
       ctx.stroke();
 
-      ctx.fillStyle = SCOPE.sp;
       ctx.font = '10.5px Consolas, monospace';
       ctx.textAlign = 'left';
-      ctx.fillText('Quỹ đạo SPWM (bão hòa >1,00)', 12, 18);
+      ctx.fillStyle = SCOPE.sp;
+      ctx.fillText('-- Vòng tròn SPWM (1,000)', 12, 18);
       ctx.fillStyle = SCOPE.sv;
-      ctx.fillText(`Quỹ đạo ${schemeNames[scheme]}`, 12, 34);
+      ctx.fillText(`— Vòng tròn SVPWM (1,155) · ${schemeNames[scheme]}`, 12, 34);
     }
 
     // 3. Điện áp dây đầu ra v_ab(theta) (1120x220)
@@ -1352,24 +1431,24 @@
       ctx.stroke();
       ctx.restore();
 
-      const maxTj = Math.max(165, sweep[sweep.length - 1].igSp.Tj * 1.05);
+      const maxTj = Math.max(150, sweep[sweep.length - 1].igSp.Tj * 1.06);
       const minTj = 35;
       drawGrid(ctx, padL, botY, pw, botH, 9, 4);
 
-      const y150 = botY + botH - ((150 - minTj) / (maxTj - minTj)) * botH;
+      const y125 = botY + botH - ((125 - minTj) / (maxTj - minTj)) * botH;
       ctx.save();
       ctx.setLineDash([5, 4]);
       ctx.strokeStyle = SCOPE.lim;
       ctx.beginPath();
-      ctx.moveTo(padL, y150);
-      ctx.lineTo(padL + pw, y150);
+      ctx.moveTo(padL, y125);
+      ctx.lineTo(padL + pw, y125);
       ctx.stroke();
       ctx.restore();
 
       ctx.fillStyle = SCOPE.lim;
-      ctx.font = '10px Consolas, monospace';
-      ctx.textAlign = 'right';
-      ctx.fillText('GIỚI HẠN 150 °C', padL + pw - 4, y150 - 4);
+      ctx.font = '700 10px Consolas, monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('GIỚI HẠN AN TOÀN 125 °C', padL + 6, y125 - 5);
 
       ctx.fillStyle = SCOPE.textHi;
       ctx.font = '700 10.5px Consolas, monospace';
@@ -1396,36 +1475,37 @@
         name: 'FOC + SPWM | IKW25N120H3 (Si-IGBT)',
         cls: 'row-sp',
         tag: 'tag-sp',
-        rpm: foc.spwm.endRpm,
-        droop: foc.spwm.droopPct,
+        focRes: foc.spwm,
         loss: lossNow.igSp
       },
       {
         name: 'FOC + SVPWM | IKW25N120H3 (Si-IGBT)',
         cls: 'row-sv',
         tag: 'tag-sv',
-        rpm: foc.svpwm.endRpm,
-        droop: foc.svpwm.droopPct,
+        focRes: foc.svpwm,
         loss: lossNow.igSv
       },
       {
         name: 'FOC + SVPWM | C3M0065090D (SiC-MOSFET)',
         cls: 'row-sic',
         tag: 'tag-sic',
-        rpm: foc.svpwm.endRpm,
-        droop: foc.svpwm.droopPct,
+        focRes: foc.svpwm,
         loss: lossNow.scSv
       }
     ];
     const tb = $('#tb4Body');
     if (tb) {
       tb.innerHTML = rows.map((r) => {
-        const tjWarn = r.loss.Tj >= 150.0;
-        const drWarn = Math.abs(r.droop) > 1.5;
+        const tjWarn = r.loss.Tj >= 125.0;
+        const drWarn = Math.abs(r.focRes.droopPct) > 1.5;
+        const noRec = Number.isNaN(r.focRes.recovery5RpmMs);
+        const recTxt = noRec ? 'Không hồi phục' : `${fmt(r.focRes.recovery5RpmMs, 1)} ms`;
         return `<tr class="${r.cls}">
           <td class="${r.tag}">${r.name}</td>
-          <td>${fmt(r.rpm, 1)}</td>
-          <td class="${drWarn ? 'tag-warn' : 'tag-ok'}">${fmt(r.droop, 2)}%</td>
+          <td>${fmt(r.focRes.endRpm, 1)}</td>
+          <td>${fmt(r.focRes.maxTransientDroopRpm, 1)}</td>
+          <td class="${noRec ? 'tag-warn' : 'tag-ok'}">${recTxt}</td>
+          <td class="${drWarn ? 'tag-warn' : 'tag-ok'}">${fmt(r.focRes.droopPct, 2)}%</td>
           <td>${fmt(r.loss.P_cond, 2)}</td>
           <td>${fmt(r.loss.P_sw + r.loss.P_dt, 2)}</td>
           <td><strong>${fmt(r.loss.P_tot, 2)}</strong></td>
@@ -1540,11 +1620,11 @@
     state.plant.td = Math.max(0, Math.min(5, Number($('#inTd').value) ?? 1.0)) * 1e-6;
     state.plant.psiF = Math.max(0.05, Math.min(0.6, Number($('#inPsiF').value) || 0.185));
 
-    const hexMax = Math.floor((2 / 3) * state.plant.Vdc);
-    $('#sl1Mag').max = String(hexMax);
+    const hexMax = (2 / 3) * state.plant.Vdc;
+    $('#sl1Mag').max = hexMax.toFixed(2);
     if (state.t1MagV > hexMax) {
       state.t1MagV = hexMax;
-      $('#sl1Mag').value = String(hexMax);
+      $('#sl1Mag').value = hexMax.toFixed(2);
     }
 
     state.t3Dirty = true;
@@ -1568,12 +1648,31 @@
     $('#btnExportCsv')?.addEventListener('click', exportActiveCsv);
 
     // Tab 0
+    const stopSweep = () => {
+      state.t1Sweep = false;
+      const b = $('#btn1Sweep');
+      if (b) {
+        b.textContent = 'Tự động quét góc: TẮT';
+        b.classList.remove('active');
+      }
+    };
     $('#sl1Mag')?.addEventListener('input', (e) => { state.t1MagV = Number(e.target.value); });
     $('#sl1Ang')?.addEventListener('input', (e) => {
-      state.t1Sweep = false;
-      $('#btn1Sweep').textContent = 'Tự động quét góc: TẮT';
-      $('#btn1Sweep').classList.remove('active');
+      stopSweep();
       state.t1AngDeg = Number(e.target.value);
+    });
+    $('#sl1Speed')?.addEventListener('input', (e) => {
+      state.t1SpeedDegPerSec = Number(e.target.value);
+    });
+    $('#btn1StepM15')?.addEventListener('click', () => {
+      stopSweep();
+      state.t1AngDeg = (state.t1AngDeg - 15 + 360) % 360;
+      $('#sl1Ang').value = state.t1AngDeg.toFixed(1);
+    });
+    $('#btn1StepP15')?.addEventListener('click', () => {
+      stopSweep();
+      state.t1AngDeg = (state.t1AngDeg + 15) % 360;
+      $('#sl1Ang').value = state.t1AngDeg.toFixed(1);
     });
     $('#btn1Sweep')?.addEventListener('click', () => {
       state.t1Sweep = !state.t1Sweep;
@@ -1582,18 +1681,44 @@
       b.textContent = state.t1Sweep ? 'Tự động quét góc: BẬT' : 'Tự động quét góc: TẮT';
     });
     $('#btn1PresetAppB')?.addEventListener('click', () => {
-      state.t1Sweep = false;
-      $('#btn1Sweep').textContent = 'Tự động quét góc: TẮT';
-      $('#btn1Sweep').classList.remove('active');
+      stopSweep();
       state.t1MagV = 160;
       state.t1AngDeg = 25;
       $('#sl1Mag').value = '160';
       $('#sl1Ang').value = '25';
     });
-    $('#btn1PresetLinearMax')?.addEventListener('click', () => {
-      state.t1MagV = state.plant.Vdc / C.SQRT3;
-      $('#sl1Mag').value = String(Math.round(state.t1MagV));
+    $('#btn1PresetAdv')?.addEventListener('click', () => {
+      stopSweep();
+      const vAdv = 1.15 * 0.5 * state.plant.Vdc;
+      state.t1MagV = vAdv;
+      $('#sl1Mag').value = vAdv.toFixed(2);
     });
+    $('#btn1PresetLinearMax')?.addEventListener('click', () => {
+      stopSweep();
+      const vLin = state.plant.Vdc / C.SQRT3;
+      state.t1MagV = vLin;
+      $('#sl1Mag').value = vLin.toFixed(2);
+    });
+    const cvLogic = $('#cv1Logic');
+    if (cvLogic) {
+      const pickSeg = (e) => {
+        const rect = cvLogic.getBoundingClientRect();
+        const lw = Number(cvLogic.dataset.lw || 560);
+        const lh = Number(cvLogic.dataset.lh || 340);
+        const x = ((e.clientX - rect.left) / rect.width) * lw;
+        const y = ((e.clientY - rect.top) / rect.height) * lh;
+        if (y >= 20 && y <= lh - 20) {
+          for (const b of state.t1SegBounds) {
+            if (x >= b.x0 && x <= b.x1) {
+              state.t1ActiveSeg = b.idx;
+              break;
+            }
+          }
+        }
+      };
+      cvLogic.addEventListener('pointermove', pickSeg);
+      cvLogic.addEventListener('click', pickSeg);
+    }
     setupTab0Drag();
 
     // Tab 1
@@ -1615,7 +1740,7 @@
     };
     $('#btn2Ma085')?.addEventListener('click', () => setT2Ma(0.85));
     $('#btn2Ma100')?.addEventListener('click', () => setT2Ma(1.0));
-    $('#btn2Ma115')?.addEventListener('click', () => setT2Ma(1.1547));
+    $('#btn2Ma115')?.addEventListener('click', () => setT2Ma(1.15));
     bindTab1Cursors();
 
     // Tab 2
