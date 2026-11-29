@@ -1,31 +1,27 @@
-# Phòng Thí Nghiệm Trực Quan: SVPWM vs. SPWM (Động cơ PMSM 3 pha)
+# PMSM-FOC / 2-Level VSI Modulation & Thermal HIL Workbench
 
-Ứng dụng web tĩnh minh họa trực giác nguyên lý **Điều chế Vector Không gian (SVPWM)** so với **SPWM**, thiết kế với hai chế độ:
+Browser-based power electronics simulation workbench synchronized with the Master's thesis parameters (`Bảng 2.1–2.3`, `Bảng 3.1`, `Mục 3.2`, `Chương 4`, `Phụ lục B`).
 
-- **🎓 Học sinh (Dễ hiểu):** Nam châm 3 góc, quy tắc hình bình hành, cuộc đua nguồn pin 311 V và thí nghiệm 3 bể nước trên bàn nâng thủy lực (`v_offset`).
-- **🔬 Hội đồng (Kỹ thuật):** Hiển thị đầy đủ tọa độ `(v_α, v_β)`, biến trung gian `X, Y, Z`, thời gian tác động `T_1, T_2, T_0`, độ rộng xung `T_a, T_b, T_c`, phổ hài FFT và bảng tổn hao/nhiệt độ 6 van theo datasheet `IKW25N120H3` và `C3M0065090D`.
+## Workspaces
 
-## Chạy cục bộ
+1. **01 · Space Vector & 7-Segment:** Interactive `(v_α, v_β)` hexagon locus, non-trigonometric sector classifier (`N = A + 2B + 4C`), symmetric 7-segment gate timing analyzer (`S_a, S_b, S_c`, `v_ab`), and cycle-averaged voltage reconstruction check.
+2. **02 · Carrier & Zero-Sequence:** Side-by-side comparison of `SPWM`, `SVPWM` (min-max), `THIPWM` (`1/6 sin 3θ`), and `DPWM1` (60° discontinuous bus clamping) with pole saturation detection, `α–β` locus, and `v_ab` line-to-line verification.
+3. **03 · Switching Current & FFT:** Real-time 1 MHz switching-level 3-phase VSI + dead-time polarity solver coupled with a 2048-point Cooley-Tukey Radix-2 FFT (`H2–H40`), current ripple zoom (`2 ms`), and harmonic distortion matrix (`THD_i`, `I_ripple,rms`, `H5..H13`).
+4. **04 · Closed-Loop FOC & Thermal:** Coupled `d–q` PMSM ODE integration with pole-zero cancellation tuning (`K_p,dq`, `K_i,dq`, anti-windup) under step load (`2 -> 8 N.m`), plus `5–50 kHz` inverter loss and junction temperature sweep (`IKW25N120H3` Si-IGBT vs. `C3M0065090D` SiC-MOSFET).
 
-Không cần cài đặt thư viện hay bước build. Mở trực tiếp `index.html` trên trình duyệt hoặc chạy server tĩnh:
+## Local Run & Verification
 
 ```bash
 python -m http.server 8765
-# Mở http://localhost:8765
+# Open http://localhost:8765
 ```
 
-## Kiểm thử lõi toán học SVPWM
+Numerical core check:
 
 ```bash
-node -e "const c=require('./sim-core.js'); let e=0; for(let d=0;d<360;d+=0.5){const r=d*Math.PI/180,va=160*Math.cos(r),vb=160*Math.sin(r),o=c.computeSVPWM(va,vb,311,1e-4); e=Math.max(e,Math.hypot(o.vaRec-va,o.vbRec-vb));} console.log('max_err=',e);"
+node -e "const c=require('./sim-core.js'); console.log(c.runClosedLoopFOC({rpmRef:3850}).spwm.droopPct.toFixed(2));"
 ```
 
-## Đưa lên GitHub & chạy trên GitHub Pages
+## GitHub Pages Deployment
 
-1. Tạo một repository trống trên GitHub (ví dụ `svpwm-visual-demo`).
-2. Đẩy mã nguồn lên nhánh `main`:
-   ```bash
-   git remote add origin https://github.com/<username>/svpwm-visual-demo.git
-   git push -u origin main
-   ```
-3. Vào **Settings → Pages → Source: Deploy from a branch → Branch: `main` / `(root)` → Save**. Sau vài giây trang web chạy trực tiếp tại `https://<username>.github.io/svpwm-visual-demo/`.
+Push `main` to GitHub and enable **Settings -> Pages -> Deploy from a branch (`main` / `(root)`)**.

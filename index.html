@@ -3,310 +3,346 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SVPWM vs. SPWM — Phòng Thí Nghiệm Trực Quan</title>
+  <title>PMSM-FOC / VSI Modulation HIL Workbench</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body class="mode-student">
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand">
-        <span class="brand-badge" aria-hidden="true">⚡</span>
-        <div>
-          <h1 class="brand-title">Điều chế Vector Không gian (SVPWM) vs. SPWM</h1>
-          <p class="brand-sub">Mô phỏng trực quan động cơ 3 pha PMSM — Từ trực giác phổ thông đến số liệu hội đồng</p>
-        </div>
-      </div>
-
-      <div class="audience-switch" role="group" aria-label="Chọn chế độ hiển thị">
-        <button id="btnModeStudent" class="aud-btn active" type="button">
-          <span aria-hidden="true">🎓</span> Học sinh (Dễ hiểu)
-        </button>
-        <button id="btnModeCommittee" class="aud-btn" type="button">
-          <span aria-hidden="true">🔬</span> Hội đồng (Kỹ thuật)
-        </button>
-      </div>
+<body>
+  <header class="inst-topbar">
+    <div class="inst-brand">
+      <span class="inst-code">HIL-BENCH v2.0</span>
+      <h1>PMSM-FOC / 2-Level VSI Modulation &amp; Thermal Analyzer</h1>
+      <span class="inst-spec" id="topPlantSpec">SPMSM 2p=4 · VDC 311 V · Rs 0,45 Ω · Ls 3,2 mH · fsw 10 kHz · fc 500 Hz</span>
     </div>
 
-    <nav class="chapter-nav" role="tablist" aria-label="4 bước khám phá">
-      <button class="tab-pill active" role="tab" aria-selected="true" data-tab="0">
-        <span class="pill-num">1</span> Nam châm 3 góc
-      </button>
-      <button class="tab-pill" role="tab" aria-selected="false" data-tab="1">
-        <span class="pill-num">2</span> Hình bình hành &amp; 7 đoạn
-      </button>
-      <button class="tab-pill" role="tab" aria-selected="false" data-tab="2">
-        <span class="pill-num">3</span> Cuộc đua 311 V
-      </button>
-      <button class="tab-pill" role="tab" aria-selected="false" data-tab="3">
-        <span class="pill-num">4</span> Bí mật 3 cột nước
-      </button>
-    </nav>
+    <div class="inst-actions">
+      <button id="btnResetPlant" class="btn-inst" type="button">Reset Bang 3.1</button>
+      <button id="btnExportCsv" class="btn-inst btn-inst-accent" type="button">Export CSV</button>
+    </div>
   </header>
 
-  <main class="stage-wrap">
-    <!-- ================================================================ -->
-    <!-- MÀN 1: TRÒ CHƠI NAM CHÂM 3 GÓC                                   -->
-    <!-- ================================================================ -->
-    <section id="panel-0" class="stage-panel active" role="tabpanel">
-      <div class="story-banner">
-        <div class="story-tag">Bước 1 / 4 · Tại sao lại có hình lục giác?</div>
-        <h2 class="story-heading">Trò chơi Nam Châm 3 Góc — Chỉ có 6 hướng kéo!</h2>
-        <p id="s1Explain" class="story-lead" aria-live="polite">
-          Hãy tưởng tượng bên trong động cơ có <strong>3 cuộn dây (A, B, C)</strong> đặt cách đều 120° xung quanh một nam châm quay.
-          Mỗi cuộn chỉ có 2 nút bấm: <strong>Bật (+VDC)</strong> hoặc <strong>Tắt (0V)</strong>. Bấm thử từng nút V1–V6 bên phải để xem nam châm nhảy góc nào!
-        </p>
-      </div>
+  <nav class="inst-tabs" role="tablist" aria-label="Analysis Workspaces">
+    <button class="tab-btn active" data-tab="0" role="tab" aria-selected="true">01 · Space Vector &amp; 7-Segment</button>
+    <button class="tab-btn" data-tab="1" role="tab" aria-selected="false">02 · Carrier &amp; Zero-Sequence</button>
+    <button class="tab-btn" data-tab="2" role="tab" aria-selected="false">03 · Switching Current &amp; FFT</button>
+    <button class="tab-btn" data-tab="3" role="tab" aria-selected="false">04 · Closed-Loop FOC &amp; Thermal</button>
+  </nav>
 
-      <div class="grid-2">
-        <div class="card stage-card">
-          <div class="card-head">
-            <h3>Mặt cắt Động cơ &amp; Nam châm Rô-to</h3>
-            <div class="legend-inline">
-              <span class="dot-lbl"><i class="dot pa"></i>Pha A</span>
-              <span class="dot-lbl"><i class="dot pb"></i>Pha B</span>
-              <span class="dot-lbl"><i class="dot pc"></i>Pha C</span>
-              <span class="dot-lbl"><i class="dot rn"></i>Cực Bắc (N)</span>
+  <div class="workbench-shell">
+    <!-- Persistent Left Parameter Inspector -->
+    <aside class="inspector-pane" aria-label="Parameter Inspector">
+      <section class="insp-group">
+        <div class="insp-head">Plant &amp; Inverter (Bang 3.1)</div>
+        <div class="param-grid">
+          <label class="param-field">
+            <span>DC Bus V<sub>DC</sub> (V)</span>
+            <input id="inVdc" type="number" min="100" max="800" step="1" value="311" />
+          </label>
+          <label class="param-field">
+            <span>Stator R<sub>s</sub> (Ω)</span>
+            <input id="inRs" type="number" min="0.05" max="5" step="0.05" value="0.45" />
+          </label>
+          <label class="param-field">
+            <span>Inductance L<sub>s</sub> (mH)</span>
+            <input id="inLs" type="number" min="0.5" max="20" step="0.1" value="3.2" />
+          </label>
+          <label class="param-field">
+            <span>Carrier f<sub>sw</sub> (kHz)</span>
+            <input id="inFsw" type="number" min="2" max="50" step="1" value="10" />
+          </label>
+          <label class="param-field">
+            <span>Dead-time t<sub>d</sub> (µs)</span>
+            <input id="inTd" type="number" min="0" max="5" step="0.2" value="1.0" />
+          </label>
+          <label class="param-field">
+            <span>Flux ψ<sub>f</sub> (Wb)</span>
+            <input id="inPsiF" type="number" min="0.05" max="0.6" step="0.005" value="0.185" />
+          </label>
+        </div>
+      </section>
+
+      <!-- Context Controls: Tab 0 -->
+      <section class="insp-group ctx-group active" data-ctx="0">
+        <div class="insp-head">01 · Reference Vector V<sub>ref</sub></div>
+        <div class="ctrl-row">
+          <div class="ctrl-lbl"><span>|V<sub>ref</sub>|</span><strong id="lbl1Mag">160,0 V (0,891 pu)</strong></div>
+          <input id="sl1Mag" type="range" min="20" max="207" step="1" value="160" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-lbl"><span>Angle θ<sub>e</sub></span><strong id="lbl1Ang">25,0 deg</strong></div>
+          <input id="sl1Ang" type="range" min="0" max="359.5" step="0.5" value="25" />
+        </div>
+        <div class="btn-stack">
+          <button id="btn1Sweep" class="btn-inst" type="button">Auto Sweep: OFF</button>
+          <button id="btn1PresetAppB" class="btn-inst" type="button">Preset Phu luc B (160 V, 25 deg)</button>
+          <button id="btn1PresetLinearMax" class="btn-inst" type="button">Linear Limit (V<sub>DC</sub>/√3 = 179,55 V)</button>
+        </div>
+      </section>
+
+      <!-- Context Controls: Tab 1 -->
+      <section class="insp-group ctx-group" data-ctx="1">
+        <div class="insp-head">02 · Modulation Scheme</div>
+        <div class="seg-buttons" id="schemePad">
+          <button class="seg-btn" data-scheme="spwm" type="button">SPWM</button>
+          <button class="seg-btn active" data-scheme="svpwm" type="button">SVPWM</button>
+          <button class="seg-btn" data-scheme="thipwm" type="button">THIPWM</button>
+          <button class="seg-btn" data-scheme="dpwm1" type="button">DPWM1</button>
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-lbl"><span>Modulation Index m<sub>a</sub></span><strong id="lbl2Ma">1,150</strong></div>
+          <input id="sl2Ma" type="range" min="0.20" max="1.22" step="0.005" value="1.15" />
+        </div>
+        <div class="btn-stack">
+          <button id="btn2Ma085" class="btn-inst" type="button">Kich ban 1 (m<sub>a</sub> = 0,85)</button>
+          <button id="btn2Ma100" class="btn-inst" type="button">SPWM Limit (m<sub>a</sub> = 1,00)</button>
+          <button id="btn2Ma115" class="btn-inst" type="button">SVPWM Limit (m<sub>a</sub> = 1,1547)</button>
+        </div>
+      </section>
+
+      <!-- Context Controls: Tab 2 -->
+      <section class="insp-group ctx-group" data-ctx="2">
+        <div class="insp-head">03 · Switching &amp; FFT Solver</div>
+        <div class="ctrl-row">
+          <div class="ctrl-lbl"><span>Modulation Index m<sub>a</sub></span><strong id="lbl3Ma">1,15</strong></div>
+          <input id="sl3Ma" type="range" min="0.40" max="1.15" step="0.01" value="1.15" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-lbl"><span>FFT Y-Axis Scale</span><strong id="lbl3Scale">% of I<sub>1</sub></strong></div>
+          <div class="seg-buttons">
+            <button id="btn3ScalePct" class="seg-btn active" type="button">% of I<sub>1</sub></button>
+            <button id="btn3ScaleDb" class="seg-btn" type="button">dBc (Log)</button>
+          </div>
+        </div>
+        <div class="btn-stack">
+          <button id="btn3Scen1" class="btn-inst" type="button">Kich ban 1 (m<sub>a</sub> = 0,85)</button>
+          <button id="btn3Scen2" class="btn-inst" type="button">Kich ban 2 (m<sub>a</sub> = 1,15)</button>
+          <button id="btn3ToggleDt" class="btn-inst" type="button">Toggle t<sub>d</sub>: 1,0 µs / 0 µs</button>
+        </div>
+      </section>
+
+      <!-- Context Controls: Tab 3 -->
+      <section class="insp-group ctx-group" data-ctx="3">
+        <div class="insp-head">04 · FOC &amp; Thermal Operating Point</div>
+        <div class="ctrl-row">
+          <div class="ctrl-lbl"><span>Speed Ref n*</span><strong id="lbl4Rpm">3850 RPM</strong></div>
+          <input id="sl4Rpm" type="range" min="1500" max="4000" step="50" value="3850" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-lbl"><span>Step Load T<sub>L2</sub> (at 0,25 s)</span><strong id="lbl4Tl2">8,0 N·m</strong></div>
+          <input id="sl4Tl2" type="range" min="2.0" max="12.0" step="0.5" value="8.0" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-lbl"><span>Current Loop BW f<sub>c</sub></span><strong id="lbl4Fc">500 Hz</strong></div>
+          <input id="sl4Fc" type="range" min="250" max="800" step="25" value="500" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-lbl"><span>Scope Bottom Channel</span><strong id="lbl4Ch2">Torque T<sub>e</sub></strong></div>
+          <div class="seg-buttons">
+            <button id="btn4ChTorque" class="seg-btn active" type="button">T<sub>e</sub> / T<sub>L</sub></button>
+            <button id="btn4ChVolt" class="seg-btn" type="button">|V<sub>dq</sub>| vs V<sub>max</sub></button>
+          </div>
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-lbl"><span>Thermal Sweep f<sub>sw</sub></span><strong id="lbl4ThFsw">20 kHz</strong></div>
+          <input id="sl4ThFsw" type="range" min="5" max="50" step="5" value="20" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-lbl"><span>Inverter Output P<sub>out</sub></span><strong id="lbl4Pout">2,0 kW</strong></div>
+          <input id="sl4Pout" type="range" min="0.5" max="3.0" step="0.25" value="2.0" />
+        </div>
+      </section>
+
+      <section class="insp-group insp-note">
+        <div class="insp-head">Solver Architecture</div>
+        <ul class="spec-list">
+          <li><strong>SVPWM:</strong> Non-trigonometric Clarke N=A+2B+4C (Bang 2.2/2.3)</li>
+          <li><strong>VSI ODE:</strong> 1 MHz switching + dead-time polarity + 2048-pt FFT</li>
+          <li><strong>FOC ODE:</strong> Coupled d-q + pole-zero PI + back-calc anti-windup</li>
+          <li><strong>Thermal:</strong> IKW25N120H3 vs C3M0065090D loss iteration</li>
+        </ul>
+      </section>
+    </aside>
+
+    <!-- Main Oscilloscope Viewport -->
+    <main class="viewport-pane">
+      <!-- TAB 0: SPACE VECTOR & 7-SEGMENT -->
+      <section id="panel-0" class="stage-panel active" role="tabpanel">
+        <div class="scope-grid-2">
+          <div class="scope-card">
+            <div class="scope-head">
+              <span class="scope-title">α–β SPACE VECTOR LOCUS (DRAG V<sub>ref</sub> TIP)</span>
+              <span class="scope-meta" id="meta1Hex">Sector 1 · V<sub>DC</sub>/√3 = 179,55 V</span>
             </div>
+            <canvas id="cv1Hex" class="scope-canvas interactive" width="560" height="420"></canvas>
           </div>
-          <canvas id="cv1Motor" class="stage-canvas" width="540" height="420"></canvas>
-        </div>
 
-        <div class="card stage-card">
-          <div class="card-head">
-            <h3>Bảng Công tắc 3 Nhánh &amp; 6 Vector Cứng</h3>
-            <button id="btnS1Auto" class="btn-secondary btn-sm" type="button">▶ Tự quay từng nấc</button>
-          </div>
-          <div class="vec-pad" id="vecPad">
-            <button class="vec-btn active" data-vec="1"><b>V1</b><span>(1,0,0) · 0°</span></button>
-            <button class="vec-btn" data-vec="2"><b>V2</b><span>(1,1,0) · 60°</span></button>
-            <button class="vec-btn" data-vec="3"><b>V3</b><span>(0,1,0) · 120°</span></button>
-            <button class="vec-btn" data-vec="4"><b>V4</b><span>(0,1,1) · 180°</span></button>
-            <button class="vec-btn" data-vec="5"><b>V5</b><span>(0,0,1) · 240°</span></button>
-            <button class="vec-btn" data-vec="6"><b>V6</b><span>(1,0,1) · 300°</span></button>
-            <button class="vec-btn vec-zero" data-vec="0"><b>V0 (Nghỉ 000)</b><span>3 pha nối đất</span></button>
-            <button class="vec-btn vec-zero" data-vec="7"><b>V7 (Nghỉ 111)</b><span>3 pha nối +VDC</span></button>
-          </div>
-          <canvas id="cv1HexSwitch" class="stage-canvas" width="540" height="270"></canvas>
-        </div>
-      </div>
-
-      <aside class="committee-drawer">
-        <h4>🔬 Ghi chú kỹ thuật (Bảng 2.1 — Bộ nghịch lưu nguồn áp 3 pha 2 bậc)</h4>
-        <div class="telemetry-row" id="s1Telemetry">
-          <div><span>Trạng thái (Sa, Sb, Sc)</span><strong id="t1Bits">(1, 0, 0)</strong></div>
-          <div><span>Áp pha (van, vbn, vcn)/VDC</span><strong id="t1Van">(+2/3, −1/3, −1/3)</strong></div>
-          <div><span>Vector không gian Vαβ</span><strong id="t1Vab">(2/3)·VDC·∠0°</strong></div>
-        </div>
-      </aside>
-    </section>
-
-    <!-- ================================================================ -->
-    <!-- MÀN 2: QUY TẮC HÌNH BÌNH HÀNH & CÔNG TẮC 7 ĐOẠN                  -->
-    <!-- ================================================================ -->
-    <section id="panel-1" class="stage-panel" role="tabpanel">
-      <div class="story-banner">
-        <div class="story-tag">Bước 2 / 4 · Làm sao quay mượt ở góc bất kỳ?</div>
-        <h2 class="story-heading">Trộn hai hướng gần nhất — Quy tắc Hình bình hành &amp; 7 Đoạn</h2>
-        <p id="s2Explain" class="story-lead" aria-live="polite">
-          Động cơ chỉ có 6 hướng cứng, nhưng ta muốn nam châm chỉ góc <strong>25°</strong> (giữa V1 và V2).
-          Bí quyết giống hệt pha màu hoặc đi chéo: <strong>kéo hướng 0° một chút rồi kéo hướng 60° một chút trong chớp mắt</strong>! Kéo thử mũi tên vàng trên lục giác bên dưới.
-        </p>
-      </div>
-
-      <div class="grid-2">
-        <div class="card stage-card">
-          <div class="card-head">
-            <h3>Kéo mũi tên vàng <code>Vref</code> trên Lục giác</h3>
-            <div class="btn-group">
-              <button id="btnS2Auto" class="btn-secondary btn-sm active" type="button">⏸ Dừng quay</button>
-              <button id="btnS2Preset25" class="btn-ghost btn-sm" type="button">Góc 25° (Phụ lục B)</button>
+          <div class="scope-card">
+            <div class="scope-head">
+              <span class="scope-title">7-SEGMENT SYMMETRIC GATE PATTERN &amp; V<sub>ab</sub>(t)</span>
+              <span class="scope-meta" id="meta1Seq">V0 → V1 → V2 → V7 → V2 → V1 → V0</span>
             </div>
-          </div>
-          <canvas id="cv2Hex" class="stage-canvas interactive-canvas" width="540" height="400"></canvas>
-          <div class="ctrl-inline">
-            <label for="sl2Mag">Độ dài mũi tên (|Vref| / VDC):</label>
-            <input id="sl2Mag" type="range" min="0.15" max="0.577" step="0.005" value="0.514" />
-            <span id="lbl2Mag" class="mono-val">0,514 (160 V)</span>
+            <canvas id="cv1Logic" class="scope-canvas" width="560" height="420"></canvas>
           </div>
         </div>
 
-        <div class="card stage-card">
-          <div class="card-head">
-            <h3>Động cơ quay mượt nhờ "Ảo giác tốc độ cao"</h3>
-            <span class="badge-pill" id="s2SectorBadge">Sector 1 (0°–60°)</span>
-          </div>
-          <canvas id="cv2Motor" class="stage-canvas" width="540" height="240"></canvas>
-          <div class="subcard-title">
-            <span>Nhịp đóng cắt 7 đoạn đối xứng (mỗi lần chỉ lật ĐÚNG 1 công tắc!)</span>
-          </div>
-          <canvas id="cv2Timeline" class="stage-canvas" width="540" height="190"></canvas>
+        <div class="data-card">
+          <div class="data-head">Bang 2.2 &amp; Bang 2.3 Real-Time Computation Matrix (T<sub>s</sub> = 1/f<sub>sw</sub>)</div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Sector / N (A,B,C)</th>
+                <th>v<sub>α</sub> / v<sub>β</sub> (V)</th>
+                <th>u<sub>1</sub>, u<sub>2</sub>, u<sub>3</sub> (V)</th>
+                <th>X, Y, Z (µs)</th>
+                <th>T<sub>1</sub>, T<sub>2</sub>, T<sub>0</sub> (µs)</th>
+                <th>T<sub>a</sub>, T<sub>b</sub>, T<sub>c</sub> (% T<sub>s</sub>)</th>
+                <th>v<sub>α,rec</sub> / v<sub>β,rec</sub> (V)</th>
+                <th>||e|| (V)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td id="td1Sec">S1 / N=3 (1,1,0)</td>
+                <td id="td1Vab">145,01 / 67,62</td>
+                <td id="td1U123">67,6 / 91,8 / -159,4</td>
+                <td id="td1XYZ">37,66 / 88,76 / -51,11</td>
+                <td id="td1T120">51,11 / 37,66 / 11,23</td>
+                <td id="td1Duty">94,39 / 43,28 / 5,62</td>
+                <td id="td1Vrec">145,01 / 67,62</td>
+                <td id="td1Err">0,00e+0</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
-      </div>
+      </section>
 
-      <aside class="committee-drawer">
-        <h4>🔬 Tham số thuật toán SVPWM không lượng giác (Phương trình 2.16–2.17 &amp; Bảng 2.3, Ts = 100 µs)</h4>
-        <div class="telemetry-row">
-          <div><span>Sector &amp; N = A+2B+4C</span><strong id="t2Sec">Sector 1 (N = 3)</strong></div>
-          <div><span>(vα, vβ) @ VDC=311V</span><strong id="t2Vab">145,01 V ; 67,62 V</strong></div>
-          <div><span>X, Y, Z (µs)</span><strong id="t2XYZ">37,66 ; 88,76 ; −51,11</strong></div>
-          <div><span>T1, T2, T0 (µs)</span><strong id="t2T120">51,11 ; 37,66 ; 11,23</strong></div>
-          <div><span>Ta, Tb, Tc (% Duty)</span><strong id="t2Duty">94,39% ; 43,28% ; 5,62%</strong></div>
-        </div>
-      </aside>
-    </section>
-
-    <!-- ================================================================ -->
-    <!-- MÀN 3: CUỘC ĐUA CÙNG CỤC PIN 311 V (SPWM vs. SVPWM)              -->
-    <!-- ================================================================ -->
-    <section id="panel-2" class="stage-panel" role="tabpanel">
-      <div class="story-banner">
-        <div class="story-tag">Bước 3 / 4 · Tại sao SVPWM khỏe hơn +15,47%?</div>
-        <h2 class="story-heading">Cuộc đua cùng cục pin 311 V: SPWM (Hình sin) vs. SVPWM (Yên ngựa)</h2>
-        <p id="s3Explain" class="story-lead" aria-live="polite">
-          SPWM tự nhốt mình trong <strong>vòng tròn đỏ nhỏ</strong> (tối đa 50% nguồn). Khi vặn ga lớn vượt trần 1,0, đỉnh sóng SPWM bị "đụng trần" phẳng lì, khiến động cơ rung lắc và hụt hơi. SVPWM mở rộng ra tận <strong>vòng tròn xanh lớn (+15,47%)</strong> mà sóng vẫn êm ru!
-        </p>
-      </div>
-
-      <div class="control-dock card">
-        <div class="dock-left">
-          <label for="sl3Ma"><strong>Vặn tay ga (Chỉ số điều chế m<sub>a</sub>):</strong></label>
-          <input id="sl3Ma" type="range" min="0.20" max="1.15" step="0.01" value="0.85" />
-          <span id="lbl3Ma" class="mono-val big-val">m<sub>a</sub> = 0,85</span>
-        </div>
-        <div class="dock-right">
-          <button id="btn3Normal" class="btn-ghost" type="button">Vùng êm (m<sub>a</sub> = 0,85)</button>
-          <button id="btn3Challenge" class="btn-danger" type="button">🔥 Thử thách Vượt Trần (m<sub>a</sub> = 1,15)</button>
-          <button id="btn3Load" class="btn-secondary" type="button">⛰️ Tải nhẹ (2 N·m)</button>
-        </div>
-      </div>
-
-      <div class="duel-grid">
-        <!-- SPWM Side -->
-        <div class="card duel-card duel-spwm">
-          <div class="duel-header">
-            <div>
-              <h3>SPWM (Truyền thống)</h3>
-              <p class="duel-sub">Giới hạn vòng tròn đỏ <code>0,50 · VDC = 155,5 V</code></p>
+      <!-- TAB 1: CARRIER & ZERO-SEQUENCE -->
+      <section id="panel-1" class="stage-panel" role="tabpanel">
+        <div class="scope-grid-2-wide">
+          <div class="scope-card">
+            <div class="scope-head">
+              <span class="scope-title">CH1-CH3 POLE REFERENCES &amp; ZERO-SEQUENCE v<sub>0</sub> (HOVER CURSOR)</span>
+              <span class="scope-meta" id="meta2Pole">SVPWM · m<sub>a</sub> = 1,150 · Peak = 1,000 pu</span>
             </div>
-            <span id="badgeSpStatus" class="status-badge ok">Đang chạy êm</span>
+            <canvas id="cv2Pole" class="scope-canvas interactive" width="640" height="310"></canvas>
           </div>
-          <canvas id="cv3Spwm" class="stage-canvas" width="540" height="410"></canvas>
-          <div class="duel-kpis">
-            <div><span>Tốc độ trục</span><strong id="kpiSpRpm">3188 RPM</strong></div>
-            <div><span>Độ méo dòng (THD<sub>i</sub>)</span><strong id="kpiSpThd">2,8%</strong></div>
-            <div><span>Trạng thái sóng</span><strong id="kpiSpClip">Hình sin chuẩn</strong></div>
-          </div>
-        </div>
 
-        <!-- SVPWM Side -->
-        <div class="card duel-card duel-svpwm">
-          <div class="duel-header">
-            <div>
-              <h3>SVPWM (Đối xứng 7 đoạn)</h3>
-              <p class="duel-sub">Vòng tròn xanh <code>VDC / √3 = 179,55 V (+15,47%)</code></p>
+          <div class="scope-card">
+            <div class="scope-head">
+              <span class="scope-title">α–β FUNDAMENTAL TRAJECTORY (SPWM vs ACTIVE SCHEME)</span>
+              <span class="scope-meta" id="meta2Locus">Voltage Utilization Gain</span>
             </div>
-            <span id="badgeSvStatus" class="status-badge great">Tuyến tính &amp; Mượt</span>
-          </div>
-          <canvas id="cv3Svpwm" class="stage-canvas" width="540" height="410"></canvas>
-          <div class="duel-kpis">
-            <div><span>Tốc độ trục</span><strong id="kpiSvRpm">3188 RPM</strong></div>
-            <div><span>Độ méo dòng (THD<sub>i</sub>)</span><strong id="kpiSvThd">1,7%</strong></div>
-            <div><span>Trạng thái sóng</span><strong id="kpiSvClip">Yên ngựa tối ưu</strong></div>
+            <canvas id="cv2Locus" class="scope-canvas" width="460" height="310"></canvas>
           </div>
         </div>
-      </div>
 
-      <aside class="committee-drawer">
-        <h4>🔬 Bảng đối chứng Hội đồng: Phổ hài FFT &amp; Tổn hao 6 van thực tế (2,0 kW, VDC = 311 V, cosφ = 0,92)</h4>
-        <div class="committee-split">
-          <div>
-            <canvas id="cv3Fft" class="stage-canvas" width="520" height="210"></canvas>
+        <div class="scope-card mt-gap">
+          <div class="scope-head">
+            <span class="scope-title">LINE-TO-LINE OUTPUT v<sub>ab</sub>(θ) = v<sub>a</sub> − v<sub>b</sub> (INVARIANT IN LINEAR REGION)</span>
+            <span class="scope-meta" id="meta2Cursor">Move cursor over wave to inspect θ<sub>e</sub>, v<sub>0</sub>, v<sub>ab</sub></span>
           </div>
-          <div class="loss-panel">
-            <div class="ctrl-inline">
-              <label for="sl3Fsw">Tần số đóng cắt <code>f<sub>sw</sub></code>:</label>
-              <input id="sl3Fsw" type="range" min="5" max="50" step="5" value="20" />
-              <span id="lbl3Fsw" class="mono-val">20 kHz</span>
+          <canvas id="cv2Line" class="scope-canvas interactive" width="1120" height="220"></canvas>
+        </div>
+
+        <div class="data-card mt-gap">
+          <div class="data-head">Modulation Comparison Matrix @ m<sub>a</sub> = <span id="lbl2TblMa">1,150</span></div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Scheme</th>
+                <th>Zero-Sequence Law v<sub>0</sub></th>
+                <th>Max Linear m<sub>a</sub></th>
+                <th>Peak Pole Ref (pu)</th>
+                <th>Saturation / Clipping</th>
+                <th>Switching Loss Factor</th>
+              </tr>
+            </thead>
+            <tbody id="tb2Body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 2: SWITCHING CURRENT & FFT -->
+      <section id="panel-2" class="stage-panel" role="tabpanel">
+        <div class="scope-grid-2">
+          <div class="scope-card">
+            <div class="scope-head">
+              <span class="scope-title">STEADY-STATE STATOR CURRENT i<sub>a</sub>(t) &amp; 2-ms RIPPLE ZOOM</span>
+              <span class="scope-meta" id="meta3Time">dt = 1 µs · td = 1,0 µs · 4 cycles</span>
             </div>
-            <div class="loss-cards">
-              <div class="lcard lcard-sp">
-                <span>Si-IGBT IKW25N120H3 (SPWM)</span>
-                <strong id="lcIgSp">45,5 W · 97,77% · Tj = 99,6 °C</strong>
-              </div>
-              <div class="lcard lcard-sv">
-                <span>Si-IGBT IKW25N120H3 (SVPWM)</span>
-                <strong id="lcIgSv">39,9 W · 98,04% · Tj = 92,3 °C (−12,3%)</strong>
-              </div>
-              <div class="lcard lcard-sic">
-                <span>SiC-MOSFET C3M0065090D (SVPWM)</span>
-                <strong id="lcSicSv">11,8 W · 99,41% · Tj = 56,5 °C</strong>
-              </div>
+            <canvas id="cv3Time" class="scope-canvas" width="560" height="390"></canvas>
+          </div>
+
+          <div class="scope-card">
+            <div class="scope-head">
+              <span class="scope-title">COOLEY-TUKEY 2048-PT FFT SPECTRUM (H2–H40, 100 Hz–2,0 kHz)</span>
+              <span class="scope-meta" id="meta3Fft">Hover bars for exact harmonic amplitude</span>
             </div>
+            <canvas id="cv3Fft" class="scope-canvas interactive" width="560" height="390"></canvas>
           </div>
         </div>
-      </aside>
-    </section>
 
-    <!-- ================================================================ -->
-    <!-- MÀN 4: BÍ MẬT 3 CỘT NƯỚC TRÊN BÀN NÂNG                           -->
-    <!-- ================================================================ -->
-    <section id="panel-3" class="stage-panel" role="tabpanel">
-      <div class="story-banner">
-        <div class="story-tag">Bước 4 / 4 · Tại sao dạng sóng "méo" yên ngựa mà động cơ vẫn nhận sin chuẩn?</div>
-        <h2 class="story-heading">Bí mật 3 cột nước trên bàn nâng — Hiểu thành phần thứ tự không trong 5 giây</h2>
-        <p id="s4Explain" class="story-lead" aria-live="polite">
-          Động cơ chỉ quan tâm đến <strong>độ chênh lệch mực nước (hiệu điện thế)</strong> giữa 2 cột cạnh nhau (Cột A trừ Cột B), không quan tâm sàn nâng cao hay thấp!
-          Nếu kéo cả sàn nâng lên xuống cùng lúc (<code>v<sub>offset</sub></code>), đỉnh nước không chạm trần mà <strong>khoảng cách A − B vẫn là sóng sin hoàn hảo</strong>!
-        </p>
-      </div>
-
-      <div class="control-dock card">
-        <div class="dock-left">
-          <button id="btn4Svpwm" class="btn-primary active" type="button">✨ Tự động nâng/hạ sàn (SVPWM)</button>
-          <button id="btn4Spwm" class="btn-ghost" type="button">Khóa sàn ở 0 (SPWM bị tràn trần)</button>
-          <button id="btn4Manual" class="btn-ghost" type="button">✋ Tự tay kéo bàn nâng</button>
+        <div class="data-card mt-gap">
+          <div class="data-head">Numerical Switching Simulation Readouts (Simulated ODE + 2048-pt Radix-2 FFT)</div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Modulation</th>
+                <th>I<sub>1,pk</sub> (A)</th>
+                <th>THD<sub>i</sub> (≤H40)</th>
+                <th>THD<sub>all</sub> (≤20 kHz)</th>
+                <th>I<sub>ripple,rms</sub> (A)</th>
+                <th>H5 (% I<sub>1</sub>)</th>
+                <th>H7 (% I<sub>1</sub>)</th>
+                <th>H11 (% I<sub>1</sub>)</th>
+                <th>H13 (% I<sub>1</sub>)</th>
+              </tr>
+            </thead>
+            <tbody id="tb3Body"></tbody>
+          </table>
         </div>
-        <div class="dock-right">
-          <label for="sl4Offset">Độ cao bàn nâng <code>v<sub>offset</sub></code>:</label>
-          <input id="sl4Offset" type="range" min="-0.35" max="0.35" step="0.01" value="0" disabled />
-          <span id="lbl4Offset" class="mono-val">Tự động (3·f₁)</span>
-        </div>
-      </div>
+      </section>
 
-      <div class="grid-2">
-        <div class="card stage-card">
-          <div class="card-head">
-            <h3>3 Bể nước trên Bàn nâng Thủy lực (<code>m<sub>a</sub> = 1,15</code>)</h3>
-            <span class="badge-pill" id="s4RoofBadge">An toàn dưới trần ±1,0!</span>
+      <!-- TAB 3: CLOSED-LOOP FOC & THERMAL -->
+      <section id="panel-3" class="stage-panel" role="tabpanel">
+        <div class="scope-grid-2-wide">
+          <div class="scope-card">
+            <div class="scope-head">
+              <span class="scope-title">CLOSED-LOOP FOC STEP RESPONSE (T<sub>L</sub>: 2 → <span id="hdr4Tl2">8,0</span> N·m at t = 0,25 s)</span>
+              <span class="scope-meta" id="meta4Foc">Kp,dq = 10,05 V/A · Ki,dq = 1413,7 V/(A·s) · PM = 63,0 deg</span>
+            </div>
+            <canvas id="cv4Foc" class="scope-canvas interactive" width="640" height="430"></canvas>
           </div>
-          <canvas id="cv4Tanks" class="stage-canvas" width="540" height="390"></canvas>
-        </div>
 
-        <div class="card stage-card">
-          <div class="card-head">
-            <h3>Chứng minh trực tiếp: Hiệu <code>V<sub>ab</sub> = V<sub>a</sub> − V<sub>b</sub></code> KHÔNG ĐỔI</h3>
-            <span class="mono-val" id="s4VabLive">Vab = 0,00 pu</span>
+          <div class="scope-card">
+            <div class="scope-head">
+              <span class="scope-title">6-SWITCH LOSSES P<sub>tot</sub>(f<sub>sw</sub>) &amp; JUNCTION T<sub>j</sub> (P<sub>out</sub> = <span id="hdr4Pout">2,0</span> kW)</span>
+              <span class="scope-meta" id="meta4Th">IKW25N120H3 (Si) vs C3M0065090D (SiC) · T<sub>j,max</sub> = 150 °C</span>
+            </div>
+            <canvas id="cv4Thermal" class="scope-canvas" width="460" height="430"></canvas>
           </div>
-          <canvas id="cv4Scope" class="stage-canvas" width="540" height="390"></canvas>
         </div>
-      </div>
 
-      <aside class="committee-drawer">
-        <h4>🔬 Cơ sở toán học: Triệt tiêu thành phần thứ tự không (Phương trình 2.6 &amp; THIPWM / SVPWM)</h4>
-        <div class="telemetry-row">
-          <div><span>Thành phần dịch v<sub>offset</sub></span><strong id="t4Voff">−0,5·[max(v)+min(v)]</strong></div>
-          <div><span>Biên độ đỉnh va,sv / trần ±1,0</span><strong id="t4Peak">≤ 1,000 (Không bão hòa)</strong></div>
-          <div><span>Điện áp dây V<sub>ab</sub> = (v<sub>a</sub>+v<sub>off</sub>) − (v<sub>b</sub>+v<sub>off</sub>)</span><strong>= v<sub>a</sub> − v<sub>b</sub> (Sin thuần túy 100%)</strong></div>
+        <div class="data-card mt-gap">
+          <div class="data-head">Closed-Loop FOC &amp; Inverter Loss Breakdown Table</div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Configuration</th>
+                <th>n<sub>end</sub> (RPM)</th>
+                <th>Speed Droop</th>
+                <th>P<sub>cond</sub> (W)</th>
+                <th>P<sub>sw</sub> + P<sub>dt</sub> (W)</th>
+                <th>P<sub>tot</sub> (W)</th>
+                <th>Efficiency η</th>
+                <th>T<sub>j</sub> (°C)</th>
+              </tr>
+            </thead>
+            <tbody id="tb4Body"></tbody>
+          </table>
         </div>
-      </aside>
-    </section>
-
-    <footer class="step-footer">
-      <button id="btnPrevStep" class="btn-ghost" type="button" disabled>← Bước trước</button>
-      <div class="footer-credit">Báo cáo Thạc sĩ Nhóm 2 · Kỹ thuật Điều khiển &amp; Tự động hóa · SVPWM vs. SPWM</div>
-      <button id="btnNextStep" class="btn-primary" type="button">Bước tiếp theo →</button>
-    </footer>
-  </main>
+      </section>
+    </main>
+  </div>
 
   <script src="sim-core.js"></script>
   <script src="app.js"></script>
