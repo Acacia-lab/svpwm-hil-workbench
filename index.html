@@ -3,84 +3,84 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PMSM-FOC / VSI Modulation HIL Workbench</title>
+  <title>Bàn Thí Nghiệm Mô Phỏng PMSM-FOC &amp; Điều Chế Nghịch Lưu 3 Pha</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="inst-topbar">
     <div class="inst-brand">
-      <span class="inst-code">HIL-BENCH v2.0</span>
-      <h1>PMSM-FOC / 2-Level VSI Modulation &amp; Thermal Analyzer</h1>
-      <span class="inst-spec" id="topPlantSpec">SPMSM 2p=4 · VDC 311 V · Rs 0,45 Ω · Ls 3,2 mH · fsw 10 kHz · fc 500 Hz</span>
+      <span class="inst-code">BÀN THÍ NGHIỆM HIL</span>
+      <h1>Phân Tích Điều Chế Nghịch Lưu 3 Pha (SVPWM / SPWM) &amp; Động Cơ PMSM-FOC</h1>
+      <span class="inst-spec" id="topPlantSpec">SPMSM 2p=4 · V_DC 311 V · R_s 0,45 Ω · L_s 3,2 mH · f_sw 10 kHz · f_c 500 Hz</span>
     </div>
 
     <div class="inst-actions">
-      <button id="btnResetPlant" class="btn-inst" type="button">Reset Bang 3.1</button>
-      <button id="btnExportCsv" class="btn-inst btn-inst-accent" type="button">Export CSV</button>
+      <button id="btnResetPlant" class="btn-inst" type="button">Mặc định Bảng 3.1</button>
+      <button id="btnExportCsv" class="btn-inst btn-inst-accent" type="button">Xuất dữ liệu CSV</button>
     </div>
   </header>
 
-  <nav class="inst-tabs" role="tablist" aria-label="Analysis Workspaces">
-    <button class="tab-btn active" data-tab="0" role="tab" aria-selected="true">01 · Space Vector &amp; 7-Segment</button>
-    <button class="tab-btn" data-tab="1" role="tab" aria-selected="false">02 · Carrier &amp; Zero-Sequence</button>
-    <button class="tab-btn" data-tab="2" role="tab" aria-selected="false">03 · Switching Current &amp; FFT</button>
-    <button class="tab-btn" data-tab="3" role="tab" aria-selected="false">04 · Closed-Loop FOC &amp; Thermal</button>
+  <nav class="inst-tabs" role="tablist" aria-label="Không gian phân tích">
+    <button class="tab-btn active" data-tab="0" role="tab" aria-selected="true">01 · Vector Không Gian &amp; 7 Đoạn</button>
+    <button class="tab-btn" data-tab="1" role="tab" aria-selected="false">02 · Sóng Mang &amp; Thứ Tự Không</button>
+    <button class="tab-btn" data-tab="2" role="tab" aria-selected="false">03 · Dòng Điện Đóng Cắt &amp; FFT</button>
+    <button class="tab-btn" data-tab="3" role="tab" aria-selected="false">04 · FOC Vòng Kín &amp; Tổn Hao Nhiệt</button>
   </nav>
 
   <div class="workbench-shell">
-    <!-- Persistent Left Parameter Inspector -->
-    <aside class="inspector-pane" aria-label="Parameter Inspector">
+    <!-- Bảng thông số bên trái -->
+    <aside class="inspector-pane" aria-label="Bảng tham số mô phỏng">
       <section class="insp-group">
-        <div class="insp-head">Plant &amp; Inverter (Bang 3.1)</div>
+        <div class="insp-head">Thông số Động cơ &amp; Nghịch lưu (Bảng 3.1)</div>
         <div class="param-grid">
           <label class="param-field">
-            <span>DC Bus V<sub>DC</sub> (V)</span>
+            <span>Nguồn bus V<sub>DC</sub> (V)</span>
             <input id="inVdc" type="number" min="100" max="800" step="1" value="311" />
           </label>
           <label class="param-field">
-            <span>Stator R<sub>s</sub> (Ω)</span>
+            <span>Điện trở R<sub>s</sub> (Ω)</span>
             <input id="inRs" type="number" min="0.05" max="5" step="0.05" value="0.45" />
           </label>
           <label class="param-field">
-            <span>Inductance L<sub>s</sub> (mH)</span>
+            <span>Điện cảm L<sub>s</sub> (mH)</span>
             <input id="inLs" type="number" min="0.5" max="20" step="0.1" value="3.2" />
           </label>
           <label class="param-field">
-            <span>Carrier f<sub>sw</sub> (kHz)</span>
+            <span>Tần số mang f<sub>sw</sub> (kHz)</span>
             <input id="inFsw" type="number" min="2" max="50" step="1" value="10" />
           </label>
           <label class="param-field">
-            <span>Dead-time t<sub>d</sub> (µs)</span>
+            <span>Thời gian chết t<sub>d</sub> (µs)</span>
             <input id="inTd" type="number" min="0" max="5" step="0.2" value="1.0" />
           </label>
           <label class="param-field">
-            <span>Flux ψ<sub>f</sub> (Wb)</span>
+            <span>Từ thông ψ<sub>f</sub> (Wb)</span>
             <input id="inPsiF" type="number" min="0.05" max="0.6" step="0.005" value="0.185" />
           </label>
         </div>
       </section>
 
-      <!-- Context Controls: Tab 0 -->
+      <!-- Điều khiển Tab 0 -->
       <section class="insp-group ctx-group active" data-ctx="0">
-        <div class="insp-head">01 · Reference Vector V<sub>ref</sub></div>
+        <div class="insp-head">01 · Vector Điện Áp Đặt V<sub>ref</sub></div>
         <div class="ctrl-row">
-          <div class="ctrl-lbl"><span>|V<sub>ref</sub>|</span><strong id="lbl1Mag">160,0 V (0,891 pu)</strong></div>
+          <div class="ctrl-lbl"><span>Biên độ |V<sub>ref</sub>|</span><strong id="lbl1Mag">160,0 V (0,891 pu)</strong></div>
           <input id="sl1Mag" type="range" min="20" max="207" step="1" value="160" />
         </div>
         <div class="ctrl-row">
-          <div class="ctrl-lbl"><span>Angle θ<sub>e</sub></span><strong id="lbl1Ang">25,0 deg</strong></div>
+          <div class="ctrl-lbl"><span>Góc pha điện θ<sub>e</sub></span><strong id="lbl1Ang">25,0°</strong></div>
           <input id="sl1Ang" type="range" min="0" max="359.5" step="0.5" value="25" />
         </div>
         <div class="btn-stack">
-          <button id="btn1Sweep" class="btn-inst" type="button">Auto Sweep: OFF</button>
-          <button id="btn1PresetAppB" class="btn-inst" type="button">Preset Phu luc B (160 V, 25 deg)</button>
-          <button id="btn1PresetLinearMax" class="btn-inst" type="button">Linear Limit (V<sub>DC</sub>/√3 = 179,55 V)</button>
+          <button id="btn1Sweep" class="btn-inst" type="button">Tự động quét góc: TẮT</button>
+          <button id="btn1PresetAppB" class="btn-inst" type="button">Điểm chuẩn Phụ lục B (160 V, 25°)</button>
+          <button id="btn1PresetLinearMax" class="btn-inst" type="button">Giới hạn tuyến tính (V<sub>DC</sub>/√3 = 179,55 V)</button>
         </div>
       </section>
 
-      <!-- Context Controls: Tab 1 -->
+      <!-- Điều khiển Tab 1 -->
       <section class="insp-group ctx-group" data-ctx="1">
-        <div class="insp-head">02 · Modulation Scheme</div>
+        <div class="insp-head">02 · Phương Pháp Điều Chế</div>
         <div class="seg-buttons" id="schemePad">
           <button class="seg-btn" data-scheme="spwm" type="button">SPWM</button>
           <button class="seg-btn active" data-scheme="svpwm" type="button">SVPWM</button>
@@ -88,88 +88,88 @@
           <button class="seg-btn" data-scheme="dpwm1" type="button">DPWM1</button>
         </div>
         <div class="ctrl-row">
-          <div class="ctrl-lbl"><span>Modulation Index m<sub>a</sub></span><strong id="lbl2Ma">1,150</strong></div>
+          <div class="ctrl-lbl"><span>Chỉ số điều chế m<sub>a</sub></span><strong id="lbl2Ma">1,150</strong></div>
           <input id="sl2Ma" type="range" min="0.20" max="1.22" step="0.005" value="1.15" />
         </div>
         <div class="btn-stack">
-          <button id="btn2Ma085" class="btn-inst" type="button">Kich ban 1 (m<sub>a</sub> = 0,85)</button>
-          <button id="btn2Ma100" class="btn-inst" type="button">SPWM Limit (m<sub>a</sub> = 1,00)</button>
-          <button id="btn2Ma115" class="btn-inst" type="button">SVPWM Limit (m<sub>a</sub> = 1,1547)</button>
+          <button id="btn2Ma085" class="btn-inst" type="button">Kịch bản 1 (m<sub>a</sub> = 0,85)</button>
+          <button id="btn2Ma100" class="btn-inst" type="button">Giới hạn SPWM (m<sub>a</sub> = 1,00)</button>
+          <button id="btn2Ma115" class="btn-inst" type="button">Giới hạn SVPWM (m<sub>a</sub> = 1,1547)</button>
         </div>
       </section>
 
-      <!-- Context Controls: Tab 2 -->
+      <!-- Điều khiển Tab 2 -->
       <section class="insp-group ctx-group" data-ctx="2">
-        <div class="insp-head">03 · Switching &amp; FFT Solver</div>
+        <div class="insp-head">03 · Mô Phỏng Đóng Cắt &amp; FFT</div>
         <div class="ctrl-row">
-          <div class="ctrl-lbl"><span>Modulation Index m<sub>a</sub></span><strong id="lbl3Ma">1,15</strong></div>
+          <div class="ctrl-lbl"><span>Chỉ số điều chế m<sub>a</sub></span><strong id="lbl3Ma">1,15</strong></div>
           <input id="sl3Ma" type="range" min="0.40" max="1.15" step="0.01" value="1.15" />
         </div>
         <div class="ctrl-row">
-          <div class="ctrl-lbl"><span>FFT Y-Axis Scale</span><strong id="lbl3Scale">% of I<sub>1</sub></strong></div>
+          <div class="ctrl-lbl"><span>Thang trục tung FFT</span><strong id="lbl3Scale">% sóng cơ bản I<sub>1</sub></strong></div>
           <div class="seg-buttons">
-            <button id="btn3ScalePct" class="seg-btn active" type="button">% of I<sub>1</sub></button>
-            <button id="btn3ScaleDb" class="seg-btn" type="button">dBc (Log)</button>
+            <button id="btn3ScalePct" class="seg-btn active" type="button">% của I<sub>1</sub></button>
+            <button id="btn3ScaleDb" class="seg-btn" type="button">dBc (Logarit)</button>
           </div>
         </div>
         <div class="btn-stack">
-          <button id="btn3Scen1" class="btn-inst" type="button">Kich ban 1 (m<sub>a</sub> = 0,85)</button>
-          <button id="btn3Scen2" class="btn-inst" type="button">Kich ban 2 (m<sub>a</sub> = 1,15)</button>
-          <button id="btn3ToggleDt" class="btn-inst" type="button">Toggle t<sub>d</sub>: 1,0 µs / 0 µs</button>
+          <button id="btn3Scen1" class="btn-inst" type="button">Kịch bản 1 (m<sub>a</sub> = 0,85)</button>
+          <button id="btn3Scen2" class="btn-inst" type="button">Kịch bản 2 (m<sub>a</sub> = 1,15)</button>
+          <button id="btn3ToggleDt" class="btn-inst" type="button">Bật/Tắt thời gian chết t<sub>d</sub> (1,0 / 0 µs)</button>
         </div>
       </section>
 
-      <!-- Context Controls: Tab 3 -->
+      <!-- Điều khiển Tab 3 -->
       <section class="insp-group ctx-group" data-ctx="3">
-        <div class="insp-head">04 · FOC &amp; Thermal Operating Point</div>
+        <div class="insp-head">04 · Điểm Làm Việc FOC &amp; Nhiệt</div>
         <div class="ctrl-row">
-          <div class="ctrl-lbl"><span>Speed Ref n*</span><strong id="lbl4Rpm">3850 RPM</strong></div>
+          <div class="ctrl-lbl"><span>Tốc độ đặt n*</span><strong id="lbl4Rpm">3850 vòng/phút</strong></div>
           <input id="sl4Rpm" type="range" min="1500" max="4000" step="50" value="3850" />
         </div>
         <div class="ctrl-row">
-          <div class="ctrl-lbl"><span>Step Load T<sub>L2</sub> (at 0,25 s)</span><strong id="lbl4Tl2">8,0 N·m</strong></div>
+          <div class="ctrl-lbl"><span>Tải nhảy bậc T<sub>L2</sub> (tại 0,25 s)</span><strong id="lbl4Tl2">8,0 N·m</strong></div>
           <input id="sl4Tl2" type="range" min="2.0" max="12.0" step="0.5" value="8.0" />
         </div>
         <div class="ctrl-row">
-          <div class="ctrl-lbl"><span>Current Loop BW f<sub>c</sub></span><strong id="lbl4Fc">500 Hz</strong></div>
+          <div class="ctrl-lbl"><span>Băng thông vòng dòng f<sub>c</sub></span><strong id="lbl4Fc">500 Hz</strong></div>
           <input id="sl4Fc" type="range" min="250" max="800" step="25" value="500" />
         </div>
         <div class="ctrl-row">
-          <div class="ctrl-lbl"><span>Scope Bottom Channel</span><strong id="lbl4Ch2">Torque T<sub>e</sub></strong></div>
+          <div class="ctrl-lbl"><span>Kênh dưới đồ thị</span><strong id="lbl4Ch2">Mô-men T<sub>e</sub> / T<sub>L</sub></strong></div>
           <div class="seg-buttons">
-            <button id="btn4ChTorque" class="seg-btn active" type="button">T<sub>e</sub> / T<sub>L</sub></button>
-            <button id="btn4ChVolt" class="seg-btn" type="button">|V<sub>dq</sub>| vs V<sub>max</sub></button>
+            <button id="btn4ChTorque" class="seg-btn active" type="button">Mô-men T<sub>e</sub> / T<sub>L</sub></button>
+            <button id="btn4ChVolt" class="seg-btn" type="button">Áp |V<sub>dq</sub>| &amp; V<sub>max</sub></button>
           </div>
         </div>
         <div class="ctrl-row">
-          <div class="ctrl-lbl"><span>Thermal Sweep f<sub>sw</sub></span><strong id="lbl4ThFsw">20 kHz</strong></div>
+          <div class="ctrl-lbl"><span>Tần số khảo sát nhiệt f<sub>sw</sub></span><strong id="lbl4ThFsw">20 kHz</strong></div>
           <input id="sl4ThFsw" type="range" min="5" max="50" step="5" value="20" />
         </div>
         <div class="ctrl-row">
-          <div class="ctrl-lbl"><span>Inverter Output P<sub>out</sub></span><strong id="lbl4Pout">2,0 kW</strong></div>
+          <div class="ctrl-lbl"><span>Công suất nghịch lưu P<sub>out</sub></span><strong id="lbl4Pout">2,00 kW</strong></div>
           <input id="sl4Pout" type="range" min="0.5" max="3.0" step="0.25" value="2.0" />
         </div>
       </section>
 
       <section class="insp-group insp-note">
-        <div class="insp-head">Solver Architecture</div>
+        <div class="insp-head">Mô hình tính toán</div>
         <ul class="spec-list">
-          <li><strong>SVPWM:</strong> Non-trigonometric Clarke N=A+2B+4C (Bang 2.2/2.3)</li>
-          <li><strong>VSI ODE:</strong> 1 MHz switching + dead-time polarity + 2048-pt FFT</li>
-          <li><strong>FOC ODE:</strong> Coupled d-q + pole-zero PI + back-calc anti-windup</li>
-          <li><strong>Thermal:</strong> IKW25N120H3 vs C3M0065090D loss iteration</li>
+          <li><strong>SVPWM:</strong> Thuật toán không lượng giác N = A+2B+4C (Bảng 2.2/2.3)</li>
+          <li><strong>Nghịch lưu:</strong> Mô phỏng đóng cắt bước 1 µs có trễ t<sub>d</sub> + FFT 2048 điểm</li>
+          <li><strong>FOC vòng kín:</strong> Hệ d–q ghép cặp + PI triệt tiêu điểm cực + chống bão hòa</li>
+          <li><strong>Nhiệt bán dẫn:</strong> Lặp tổn hao IKW25N120H3 so với C3M0065090D</li>
         </ul>
       </section>
     </aside>
 
-    <!-- Main Oscilloscope Viewport -->
+    <!-- Khung hiển thị dao động ký -->
     <main class="viewport-pane">
-      <!-- TAB 0: SPACE VECTOR & 7-SEGMENT -->
+      <!-- TAB 0: VECTOR KHÔNG GIAN & 7 ĐOẠN -->
       <section id="panel-0" class="stage-panel active" role="tabpanel">
         <div class="scope-grid-2">
           <div class="scope-card">
             <div class="scope-head">
-              <span class="scope-title">α–β SPACE VECTOR LOCUS (DRAG V<sub>ref</sub> TIP)</span>
+              <span class="scope-title">QUỸ ĐẠO VECTOR KHÔNG GIAN α–β (KÉO ĐẦU MŨI TÊN V<sub>ref</sub>)</span>
               <span class="scope-meta" id="meta1Hex">Sector 1 · V<sub>DC</sub>/√3 = 179,55 V</span>
             </div>
             <canvas id="cv1Hex" class="scope-canvas interactive" width="560" height="420"></canvas>
@@ -177,7 +177,7 @@
 
           <div class="scope-card">
             <div class="scope-head">
-              <span class="scope-title">7-SEGMENT SYMMETRIC GATE PATTERN &amp; V<sub>ab</sub>(t)</span>
+              <span class="scope-title">GIẢN ĐỒ XUNG KÍCH 7 ĐOẠN ĐỐI XỨNG &amp; ĐIỆN ÁP DÂY V<sub>ab</sub>(t)</span>
               <span class="scope-meta" id="meta1Seq">V0 → V1 → V2 → V7 → V2 → V1 → V0</span>
             </div>
             <canvas id="cv1Logic" class="scope-canvas" width="560" height="420"></canvas>
@@ -185,7 +185,7 @@
         </div>
 
         <div class="data-card">
-          <div class="data-head">Bang 2.2 &amp; Bang 2.3 Real-Time Computation Matrix (T<sub>s</sub> = 1/f<sub>sw</sub>)</div>
+          <div class="data-head">Ma trận tính toán thời gian thực theo Bảng 2.2 &amp; Bảng 2.3 (Chu kỳ trích mẫu T<sub>s</sub> = 1/f<sub>sw</sub>)</div>
           <table class="data-table">
             <thead>
               <tr>
@@ -194,9 +194,9 @@
                 <th>u<sub>1</sub>, u<sub>2</sub>, u<sub>3</sub> (V)</th>
                 <th>X, Y, Z (µs)</th>
                 <th>T<sub>1</sub>, T<sub>2</sub>, T<sub>0</sub> (µs)</th>
-                <th>T<sub>a</sub>, T<sub>b</sub>, T<sub>c</sub> (% T<sub>s</sub>)</th>
-                <th>v<sub>α,rec</sub> / v<sub>β,rec</sub> (V)</th>
-                <th>||e|| (V)</th>
+                <th>Độ rộng T<sub>a</sub>, T<sub>b</sub>, T<sub>c</sub> (% T<sub>s</sub>)</th>
+                <th>Áp tái tạo v<sub>α,rec</sub> / v<sub>β,rec</sub> (V)</th>
+                <th>Sai số ||e|| (V)</th>
               </tr>
             </thead>
             <tbody>
@@ -215,21 +215,21 @@
         </div>
       </section>
 
-      <!-- TAB 1: CARRIER & ZERO-SEQUENCE -->
+      <!-- TAB 1: SÓNG MANG & THỨ TỰ KHÔNG -->
       <section id="panel-1" class="stage-panel" role="tabpanel">
         <div class="scope-grid-2-wide">
           <div class="scope-card">
             <div class="scope-head">
-              <span class="scope-title">CH1-CH3 POLE REFERENCES &amp; ZERO-SEQUENCE v<sub>0</sub> (HOVER CURSOR)</span>
-              <span class="scope-meta" id="meta2Pole">SVPWM · m<sub>a</sub> = 1,150 · Peak = 1,000 pu</span>
+              <span class="scope-title">ĐIỆN ÁP NHÁNH VAN (KÊNH A–C) &amp; THÀNH PHẦN THỨ TỰ KHÔNG v<sub>0</sub></span>
+              <span class="scope-meta" id="meta2Pole">SVPWM · m<sub>a</sub> = 1,150 · Đỉnh = 1,000 pu</span>
             </div>
             <canvas id="cv2Pole" class="scope-canvas interactive" width="640" height="310"></canvas>
           </div>
 
           <div class="scope-card">
             <div class="scope-head">
-              <span class="scope-title">α–β FUNDAMENTAL TRAJECTORY (SPWM vs ACTIVE SCHEME)</span>
-              <span class="scope-meta" id="meta2Locus">Voltage Utilization Gain</span>
+              <span class="scope-title">QUỸ ĐẠO CƠ BẢN α–β (SPWM SO VỚI PHƯƠNG ÁN ĐANG CHỌN)</span>
+              <span class="scope-meta" id="meta2Locus">Độ tận dụng áp DC-bus</span>
             </div>
             <canvas id="cv2Locus" class="scope-canvas" width="460" height="310"></canvas>
           </div>
@@ -237,23 +237,23 @@
 
         <div class="scope-card mt-gap">
           <div class="scope-head">
-            <span class="scope-title">LINE-TO-LINE OUTPUT v<sub>ab</sub>(θ) = v<sub>a</sub> − v<sub>b</sub> (INVARIANT IN LINEAR REGION)</span>
-            <span class="scope-meta" id="meta2Cursor">Move cursor over wave to inspect θ<sub>e</sub>, v<sub>0</sub>, v<sub>ab</sub></span>
+            <span class="scope-title">ĐIỆN ÁP DÂY ĐẦU RA v<sub>ab</sub>(θ) = v<sub>a</sub> − v<sub>b</sub> (BẤT BIẾN TRONG VÙNG TUYẾN TÍNH)</span>
+            <span class="scope-meta" id="meta2Cursor">Di chuột lên đồ thị để đọc giá trị tức thời θ<sub>e</sub>, v<sub>0</sub>, v<sub>ab</sub></span>
           </div>
           <canvas id="cv2Line" class="scope-canvas interactive" width="1120" height="220"></canvas>
         </div>
 
         <div class="data-card mt-gap">
-          <div class="data-head">Modulation Comparison Matrix @ m<sub>a</sub> = <span id="lbl2TblMa">1,150</span></div>
+          <div class="data-head">Bảng so sánh các phương pháp điều chế tại chỉ số m<sub>a</sub> = <span id="lbl2TblMa">1,150</span></div>
           <table class="data-table">
             <thead>
               <tr>
-                <th>Scheme</th>
-                <th>Zero-Sequence Law v<sub>0</sub></th>
-                <th>Max Linear m<sub>a</sub></th>
-                <th>Peak Pole Ref (pu)</th>
-                <th>Saturation / Clipping</th>
-                <th>Switching Loss Factor</th>
+                <th>Phương pháp điều chế</th>
+                <th>Quy luật thứ tự không v<sub>0</sub></th>
+                <th>Giới hạn tuyến tính m<sub>a,max</sub></th>
+                <th>Biên độ đỉnh cực van (pu)</th>
+                <th>Trạng thái bão hòa / xén đỉnh</th>
+                <th>Hệ số tổn hao đóng cắt</th>
               </tr>
             </thead>
             <tbody id="tb2Body"></tbody>
@@ -261,40 +261,40 @@
         </div>
       </section>
 
-      <!-- TAB 2: SWITCHING CURRENT & FFT -->
+      <!-- TAB 2: DÒNG ĐIỆN ĐÓNG CẮT & FFT -->
       <section id="panel-2" class="stage-panel" role="tabpanel">
         <div class="scope-grid-2">
           <div class="scope-card">
             <div class="scope-head">
-              <span class="scope-title">STEADY-STATE STATOR CURRENT i<sub>a</sub>(t) &amp; 2-ms RIPPLE ZOOM</span>
-              <span class="scope-meta" id="meta3Time">dt = 1 µs · td = 1,0 µs · 4 cycles</span>
+              <span class="scope-title">DÒNG ĐIỆN PHA XÁC LẬP i<sub>a</sub>(t) &amp; PHÓNG TO GỢN SÓNG 2 ms</span>
+              <span class="scope-meta" id="meta3Time">dt = 1 µs · t_d = 1,0 µs · 4 chu kỳ</span>
             </div>
             <canvas id="cv3Time" class="scope-canvas" width="560" height="390"></canvas>
           </div>
 
           <div class="scope-card">
             <div class="scope-head">
-              <span class="scope-title">COOLEY-TUKEY 2048-PT FFT SPECTRUM (H2–H40, 100 Hz–2,0 kHz)</span>
-              <span class="scope-meta" id="meta3Fft">Hover bars for exact harmonic amplitude</span>
+              <span class="scope-title">PHỔ HÀI FFT COOLEY-TUKEY 2048 ĐIỂM (BẬC H2–H40, 100 Hz–2,0 kHz)</span>
+              <span class="scope-meta" id="meta3Fft">Di chuột lên cột phổ để đọc biên độ hài</span>
             </div>
             <canvas id="cv3Fft" class="scope-canvas interactive" width="560" height="390"></canvas>
           </div>
         </div>
 
         <div class="data-card mt-gap">
-          <div class="data-head">Numerical Switching Simulation Readouts (Simulated ODE + 2048-pt Radix-2 FFT)</div>
+          <div class="data-head">Kết quả đo phổ hài số từ mô hình đóng cắt bước 1 µs &amp; FFT 2048 điểm</div>
           <table class="data-table">
             <thead>
               <tr>
-                <th>Modulation</th>
-                <th>I<sub>1,pk</sub> (A)</th>
-                <th>THD<sub>i</sub> (≤H40)</th>
-                <th>THD<sub>all</sub> (≤20 kHz)</th>
-                <th>I<sub>ripple,rms</sub> (A)</th>
-                <th>H5 (% I<sub>1</sub>)</th>
-                <th>H7 (% I<sub>1</sub>)</th>
-                <th>H11 (% I<sub>1</sub>)</th>
-                <th>H13 (% I<sub>1</sub>)</th>
+                <th>Chế độ điều chế</th>
+                <th>Biên độ I<sub>1,pk</sub> (A)</th>
+                <th>THD<sub>i</sub> (≤ Bậc 40)</th>
+                <th>THD tổng (≤ 20 kHz)</th>
+                <th>Dòng gợn I<sub>ripple,rms</sub> (A)</th>
+                <th>Hài bậc 5 (% I<sub>1</sub>)</th>
+                <th>Hài bậc 7 (% I<sub>1</sub>)</th>
+                <th>Hài bậc 11 (% I<sub>1</sub>)</th>
+                <th>Hài bậc 13 (% I<sub>1</sub>)</th>
               </tr>
             </thead>
             <tbody id="tb3Body"></tbody>
@@ -302,38 +302,38 @@
         </div>
       </section>
 
-      <!-- TAB 3: CLOSED-LOOP FOC & THERMAL -->
+      <!-- TAB 3: FOC VÒNG KÍN & TỔN HAO NHIỆT -->
       <section id="panel-3" class="stage-panel" role="tabpanel">
         <div class="scope-grid-2-wide">
           <div class="scope-card">
             <div class="scope-head">
-              <span class="scope-title">CLOSED-LOOP FOC STEP RESPONSE (T<sub>L</sub>: 2 → <span id="hdr4Tl2">8,0</span> N·m at t = 0,25 s)</span>
-              <span class="scope-meta" id="meta4Foc">Kp,dq = 10,05 V/A · Ki,dq = 1413,7 V/(A·s) · PM = 63,0 deg</span>
+              <span class="scope-title">ĐÁP ỨNG QUÁ ĐỘ FOC VÒNG KÍN (T<sub>L</sub>: 2 → <span id="hdr4Tl2">8,0</span> N·m tại t = 0,25 s)</span>
+              <span class="scope-meta" id="meta4Foc">K_p,dq = 10,05 V/A · K_i,dq = 1413,7 V/(A·s) · Dự trữ pha = 63,0°</span>
             </div>
             <canvas id="cv4Foc" class="scope-canvas interactive" width="640" height="430"></canvas>
           </div>
 
           <div class="scope-card">
             <div class="scope-head">
-              <span class="scope-title">6-SWITCH LOSSES P<sub>tot</sub>(f<sub>sw</sub>) &amp; JUNCTION T<sub>j</sub> (P<sub>out</sub> = <span id="hdr4Pout">2,0</span> kW)</span>
-              <span class="scope-meta" id="meta4Th">IKW25N120H3 (Si) vs C3M0065090D (SiC) · T<sub>j,max</sub> = 150 °C</span>
+              <span class="scope-title">TỔN HAO 6 VAN P<sub>tot</sub>(f<sub>sw</sub>) &amp; NHIỆT ĐỘ T<sub>j</sub> (P<sub>out</sub> = <span id="hdr4Pout">2,00</span> kW)</span>
+              <span class="scope-meta" id="meta4Th">IKW25N120H3 (Si) so với C3M0065090D (SiC) · T<sub>j,max</sub> = 150 °C</span>
             </div>
             <canvas id="cv4Thermal" class="scope-canvas" width="460" height="430"></canvas>
           </div>
         </div>
 
         <div class="data-card mt-gap">
-          <div class="data-head">Closed-Loop FOC &amp; Inverter Loss Breakdown Table</div>
+          <div class="data-head">Bảng tổng hợp đáp ứng động học FOC &amp; phân tách tổn hao bán dẫn</div>
           <table class="data-table">
             <thead>
               <tr>
-                <th>Configuration</th>
-                <th>n<sub>end</sub> (RPM)</th>
-                <th>Speed Droop</th>
+                <th>Cấu hình hệ truyền động</th>
+                <th>n<sub>end</sub> (v/p)</th>
+                <th>Sụt tốc (%)</th>
                 <th>P<sub>cond</sub> (W)</th>
                 <th>P<sub>sw</sub> + P<sub>dt</sub> (W)</th>
                 <th>P<sub>tot</sub> (W)</th>
-                <th>Efficiency η</th>
+                <th>Hiệu suất η</th>
                 <th>T<sub>j</sub> (°C)</th>
               </tr>
             </thead>

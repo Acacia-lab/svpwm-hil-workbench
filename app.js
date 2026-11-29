@@ -1,10 +1,10 @@
-/* app.js — HIL Oscilloscope & Power Electronics Workbench Controller */
+/* app.js — Bộ điều khiển Dao động ký HIL & Mô phỏng Thời gian thực */
 (() => {
   'use strict';
 
   const C = window.SvpwmCore;
   if (!C) {
-    console.error('SvpwmCore not loaded');
+    console.error('Không tìm thấy mô-đun SvpwmCore');
     return;
   }
 
@@ -14,11 +14,11 @@
     axis: '#334155',
     text: '#94A3B8',
     textHi: '#E2E8F0',
-    sv: '#38BDF8',   // CH1 SVPWM (cyan phosphor)
-    sp: '#F87171',   // CH2 SPWM (red-coral)
-    grn: '#34D399',  // CH3 / SiC / Ideal (emerald)
-    amb: '#F59E0B',  // CH4 / Vref / Zero-seq / Load (amber)
-    purp: '#A78BFA', // DPWM1 / Phase C alt
+    sv: '#38BDF8',
+    sp: '#F87171',
+    grn: '#34D399',
+    amb: '#F59E0B',
+    purp: '#A78BFA',
     lim: '#EF4444'
   };
 
@@ -26,29 +26,29 @@
     activeTab: 0,
     plant: { ...C.PLANT_DEFAULTS },
 
-    // Tab 0: Space Vector & 7-Segment
+    // Tab 0: Vector không gian & 7 đoạn
     t1MagV: 160.0,
     t1AngDeg: 25.0,
     t1Sweep: false,
     t1Drag: false,
 
-    // Tab 1: Modulation & Zero-Sequence
+    // Tab 1: Sóng mang & Thứ tự không
     t2Scheme: 'svpwm',
     t2Ma: 1.15,
     t2CursorFrac: null,
 
-    // Tab 2: Switching Current & FFT
+    // Tab 2: Dòng điện đóng cắt & FFT
     t3Ma: 1.15,
-    t3Scale: 'pct', // 'pct' | 'db'
+    t3Scale: 'pct',
     t3HoverH: null,
     t3Dirty: true,
     t3Sim: null,
 
-    // Tab 3: Closed-Loop FOC & Thermal
+    // Tab 3: FOC vòng kín & Nhiệt
     t4RpmRef: 3850,
     t4Tl2: 8.0,
     t4FcHz: 500,
-    t4Ch2: 'torque', // 'torque' | 'volt'
+    t4Ch2: 'torque',
     t4ThFsw: 20,
     t4PoutKw: 2.0,
     t4CursorFrac: null,
@@ -140,12 +140,12 @@
     const spec = $('#topPlantSpec');
     if (spec) {
       spec.textContent =
-        `SPMSM 2p=4 · VDC ${fmt(p.Vdc, 0)} V · Rs ${fmt(p.Rs, 2)} Ω · Ls ${fmt(p.Ls * 1000, 1)} mH · fsw ${fmt(p.fsw / 1000, 0)} kHz · fc ${fc} Hz`;
+        `SPMSM 2p=4 · V_DC ${fmt(p.Vdc, 0)} V · R_s ${fmt(p.Rs, 2)} Ω · L_s ${fmt(p.Ls * 1000, 1)} mH · f_sw ${fmt(p.fsw / 1000, 0)} kHz · f_c ${fc} Hz`;
     }
   }
 
   // =========================================================================
-  // TAB 0: SPACE VECTOR HEXAGON & 7-SEGMENT LOGIC ANALYZER
+  // TAB 0: VECTOR KHÔNG GIAN & GIẢN ĐỒ LOGIC 7 ĐOẠN
   // =========================================================================
   function renderTab0(dt) {
     if (state.t1Sweep) {
@@ -163,13 +163,12 @@
     const vBeta = state.t1MagV * Math.sin(rad);
     const res = C.computeSVPWM(vAlpha, vBeta, Vdc, TsUs);
 
-    // Update Inspector Labels & Matrix
     $('#lbl1Mag').textContent = `${fmt(state.t1MagV, 1)} V (${fmt(state.t1MagV / vLinMax, 3)} pu)`;
-    $('#lbl1Ang').textContent = `${fmt(state.t1AngDeg, 1)} deg`;
+    $('#lbl1Ang').textContent = `${fmt(state.t1AngDeg, 1)}°`;
     $('#meta1Hex').textContent =
-      `Sector ${res.sector} · V_DC/sqrt(3) = ${fmt(vLinMax, 2)} V` +
-      (res.overmodulated ? ' · [OVERMODULATED]' : '');
-    $('#meta1Seq').textContent = res.seq.map((s) => s.label).join(' -> ');
+      `Sector ${res.sector} · V_DC/√3 = ${fmt(vLinMax, 2)} V` +
+      (res.overmodulated ? ' · [QUÁ ĐIỀU CHẾ]' : '');
+    $('#meta1Seq').textContent = res.seq.map((s) => s.label).join(' → ');
 
     $('#td1Sec').textContent = `S${res.sector} / N=${res.N} (${res.A},${res.B},${res.C})`;
     $('#td1Vab').textContent = `${fmt(vAlpha, 2)} / ${fmt(vBeta, 2)}`;
@@ -180,7 +179,7 @@
     $('#td1Vrec').textContent = `${fmt(res.vaRec, 2)} / ${fmt(res.vbRec, 2)}`;
     $('#td1Err').textContent = res.errMag.toExponential(2);
 
-    // 1. Dark Scope Hexagon (560x420)
+    // 1. Lục giác vector không gian (560x420)
     const hBox = setupCanvas($('#cv1Hex'));
     if (hBox) {
       const { ctx, w, h } = hBox;
@@ -188,11 +187,10 @@
 
       const cx = w / 2;
       const cy = h / 2 + 6;
-      const R = 146; // corresponds to vHexMax = (2/3)*Vdc
+      const R = 146;
       const rSvMax = R * C.HALF_SQRT3;
-      const rSpMax = R * 0.75; // 0.5*Vdc
+      const rSpMax = R * 0.75;
 
-      // Background subtle concentric grid circles
       ctx.strokeStyle = SCOPE.grid;
       ctx.lineWidth = 1;
       [0.25, 0.5, 0.75, 1.0].forEach((f) => {
@@ -201,7 +199,6 @@
         ctx.stroke();
       });
 
-      // Alpha-Beta orthogonal axes
       ctx.strokeStyle = SCOPE.axis;
       ctx.beginPath();
       ctx.moveTo(cx - R - 30, cy);
@@ -213,11 +210,10 @@
       ctx.fillStyle = SCOPE.text;
       ctx.font = '11px Consolas, monospace';
       ctx.textAlign = 'right';
-      ctx.fillText('+alpha', w - 10, cy - 10);
+      ctx.fillText('+α', w - 12, cy - 10);
       ctx.textAlign = 'left';
-      ctx.fillText('+beta', cx + 8, 18);
+      ctx.fillText('+β', cx + 8, 18);
 
-      // Highlight active Sector wedge
       const a0 = (-(res.sector - 1) * 60 * Math.PI) / 180;
       const a1 = (-res.sector * 60 * Math.PI) / 180;
       ctx.beginPath();
@@ -227,7 +223,6 @@
       ctx.fillStyle = 'rgba(56, 189, 248, 0.11)';
       ctx.fill();
 
-      // Sector spoke lines & hexagon perimeter
       ctx.beginPath();
       for (let i = 0; i < 6; i++) {
         const a = (-i * 60 * Math.PI) / 180;
@@ -250,7 +245,6 @@
         ctx.lineWidth = 1;
         ctx.stroke();
 
-        // Sector numeral tag at 0.42 R
         const am = (-((i + 0.5) * 60) * Math.PI) / 180;
         ctx.fillStyle = (i + 1 === res.sector) ? SCOPE.sv : '#475569';
         ctx.font = '700 11px Consolas, monospace';
@@ -259,7 +253,6 @@
         ctx.fillText(`S${i + 1}`, cx + Math.cos(am) * (R * 0.46), cy + Math.sin(am) * (R * 0.46));
       }
 
-      // Inscribed SVPWM circle (cyan) & SPWM circle (red dashed)
       ctx.beginPath();
       ctx.arc(cx, cy, rSvMax, 0, Math.PI * 2);
       ctx.strokeStyle = SCOPE.sv;
@@ -275,7 +268,6 @@
       ctx.stroke();
       ctx.restore();
 
-      // Vertex labels V1..V6
       for (let id = 1; id <= 6; id++) {
         const bv = C.BASE_VECTORS[id];
         const a = (-bv.angleDeg * Math.PI) / 180;
@@ -289,7 +281,6 @@
         ctx.fillText(`${bv.name}(${bv.pole})`, px, py);
       }
 
-      // Basis decomposition vectors (T1/Ts)*Vfirst, (T2/Ts)*Vsecond
       const bv1 = C.BASE_VECTORS[res.vFirst];
       const bv2 = C.BASE_VECTORS[res.vSecond];
       const rad1 = (-bv1.angleDeg * Math.PI) / 180;
@@ -317,7 +308,6 @@
       drawArrow(ctx, cx, cy, p2x, p2y, SCOPE.sv, 2.2, 8);
       drawArrow(ctx, cx, cy, tipX, tipY, SCOPE.amb, 2.8, 10);
 
-      // Tip handle
       ctx.beginPath();
       ctx.arc(tipX, tipY, 5.5, 0, Math.PI * 2);
       ctx.fillStyle = SCOPE.bg;
@@ -326,18 +316,17 @@
       ctx.strokeStyle = SCOPE.amb;
       ctx.stroke();
 
-      // Legend overlay top-left
       ctx.font = '11px Consolas, monospace';
       ctx.textAlign = 'left';
       ctx.fillStyle = SCOPE.sv;
-      ctx.fillText(`-- SVPWM linear limit: ${fmt(vLinMax, 1)} V`, 14, 18);
+      ctx.fillText(`-- Giới hạn SVPWM: ${fmt(vLinMax, 1)} V`, 14, 18);
       ctx.fillStyle = SCOPE.sp;
-      ctx.fillText(`-- SPWM linear limit:  ${fmt(0.5 * Vdc, 1)} V`, 14, 34);
+      ctx.fillText(`-- Giới hạn SPWM:  ${fmt(0.5 * Vdc, 1)} V`, 14, 34);
       ctx.fillStyle = SCOPE.amb;
-      ctx.fillText(`Vref = (${fmt(vAlpha, 1)}, ${fmt(vBeta, 1)}) V`, 14, h - 14);
+      ctx.fillText(`Vref = (${fmt(vAlpha, 1)}; ${fmt(vBeta, 1)}) V`, 14, h - 14);
     }
 
-    // 2. 7-Segment Logic Analyzer (560x420)
+    // 2. Giản đồ xung kích 7 đoạn (560x420)
     const lBox = setupCanvas($('#cv1Logic'));
     if (lBox) {
       const { ctx, w, h } = lBox;
@@ -347,11 +336,10 @@
       const right = w - 18;
       const pw = right - left;
 
-      // Top zone: 7-segment timing blocks
       ctx.fillStyle = SCOPE.textHi;
       ctx.font = '700 11px Consolas, monospace';
       ctx.textAlign = 'left';
-      ctx.fillText(`PWM PERIOD Ts = ${fmt(TsUs, 1)} us (7-SEGMENT SYMMETRIC)`, left, 20);
+      ctx.fillText(`CHU KỲ TRÍCH MẪU Ts = ${fmt(TsUs, 1)} µs (7 ĐOẠN ĐỐI XỨNG)`, left, 20);
 
       let cx = left;
       const segY = 30;
@@ -373,7 +361,6 @@
           ctx.textBaseline = 'middle';
           ctx.fillText(seg.label, cx + sw / 2, segY + segH / 2);
         }
-        // Vertical dashed align marker
         ctx.save();
         ctx.setLineDash([2, 3]);
         ctx.strokeStyle = '#1E293B';
@@ -387,20 +374,19 @@
       });
       ctx.textBaseline = 'alphabetic';
 
-      // Channel 1..3 Gate Signals: Sa, Sb, Sc
       const gates = [
-        { name: 'CH1 Sa', d: res.da, tUs: res.Ta, col: SCOPE.sv,  yTop: 84,  h: 48 },
-        { name: 'CH2 Sb', d: res.db, tUs: res.Tb, col: SCOPE.grn, yTop: 150, h: 48 },
-        { name: 'CH3 Sc', d: res.dc, tUs: res.Tc, col: SCOPE.sp,  yTop: 216, h: 48 }
+        { name: 'Xung Sa', d: res.da, col: SCOPE.sv,  yTop: 84,  h: 48 },
+        { name: 'Xung Sb', d: res.db, col: SCOPE.grn, yTop: 150, h: 48 },
+        { name: 'Xung Sc', d: res.dc, col: SCOPE.sp,  yTop: 216, h: 48 }
       ];
       gates.forEach((g) => {
         ctx.fillStyle = g.col;
         ctx.font = '700 11px Consolas, monospace';
         ctx.textAlign = 'left';
-        ctx.fillText(g.name, 10, g.yTop + 20);
+        ctx.fillText(g.name, 8, g.yTop + 20);
         ctx.fillStyle = SCOPE.text;
         ctx.font = '10px Consolas, monospace';
-        ctx.fillText(`${fmt(g.d * 100, 1)}%`, 10, g.yTop + 36);
+        ctx.fillText(`${fmt(g.d * 100, 1)}%`, 8, g.yTop + 36);
 
         const yHi = g.yTop + 6;
         const yLo = g.yTop + g.h - 4;
@@ -423,7 +409,7 @@
         ctx.stroke();
       });
 
-      // Channel 4: Reconstructed instantaneous v_ab(t) = (Sa - Sb)*Vdc
+      // Điện áp dây Vab(t)
       const vTop = 292;
       const vH = 92;
       const vMid = vTop + vH / 2;
@@ -432,19 +418,18 @@
       ctx.fillStyle = SCOPE.amb;
       ctx.font = '700 11px Consolas, monospace';
       ctx.textAlign = 'left';
-      ctx.fillText('Vab(t)', 10, vMid - 4);
+      ctx.fillText('Vab(t)', 8, vMid - 4);
       ctx.fillStyle = SCOPE.text;
       ctx.font = '10px Consolas, monospace';
-      ctx.fillText(`±${fmt(Vdc, 0)}V`, 10, vMid + 12);
+      ctx.fillText(`±${fmt(Vdc, 0)}V`, 8, vMid + 12);
 
-      // Compute exact step transitions across 7 segments
       let tAccum = 0;
       ctx.strokeStyle = SCOPE.amb;
       ctx.lineWidth = 2.0;
       ctx.beginPath();
       res.seq.forEach((seg, idx) => {
         const bv = C.BASE_VECTORS[seg.vec];
-        const vabInst = (bv.bits[0] - bv.bits[1]); // -1, 0, +1 of Vdc
+        const vabInst = bv.bits[0] - bv.bits[1];
         const x0 = left + (tAccum / TsUs) * pw;
         const x1 = left + ((tAccum + seg.dur) / TsUs) * pw;
         const yy = vMid - vabInst * (vH * 0.38);
@@ -455,7 +440,6 @@
       });
       ctx.stroke();
 
-      // Cycle-averaged dashed v_ab level
       const avgY = vMid - (res.vabRec / Vdc) * (vH * 0.38);
       ctx.save();
       ctx.setLineDash([5, 4]);
@@ -470,12 +454,12 @@
       ctx.fillStyle = SCOPE.textHi;
       ctx.font = '10.5px Consolas, monospace';
       ctx.textAlign = 'right';
-      ctx.fillText(`<Vab>avg = ${fmt(res.vabRec, 2)} V`, right, vTop - 6);
+      ctx.fillText(`Trung bình <Vab> = ${fmt(res.vabRec, 2)} V`, right, vTop - 6);
       ctx.fillStyle = SCOPE.text;
       ctx.textAlign = 'center';
       ctx.fillText('0', left, h - 10);
       ctx.fillText('Ts / 2', left + pw / 2, h - 10);
-      ctx.fillText(`Ts (${fmt(TsUs, 0)} us)`, right - 18, h - 10);
+      ctx.fillText(`Ts (${fmt(TsUs, 0)} µs)`, right - 22, h - 10);
     }
   }
 
@@ -498,7 +482,7 @@
       if (deg < 0) deg += 360;
       const mag = Math.max(20, Math.min(Math.floor(vHexMax), (Math.hypot(dx, dy) / R) * vHexMax));
       state.t1Sweep = false;
-      $('#btn1Sweep').textContent = 'Auto Sweep: OFF';
+      $('#btn1Sweep').textContent = 'Tự động quét góc: TẮT';
       $('#btn1Sweep').classList.remove('active');
       state.t1AngDeg = deg;
       state.t1MagV = mag;
@@ -520,7 +504,7 @@
   }
 
   // =========================================================================
-  // TAB 1: CARRIER & ZERO-SEQUENCE COMPARISON
+  // TAB 1: SÓNG MANG & THÀNH PHẦN THỨ TỰ KHÔNG
   // =========================================================================
   function renderTab1() {
     const ma = state.t2Ma;
@@ -529,7 +513,6 @@
     $('#lbl2Ma').textContent = fmt(ma, 3);
     $('#lbl2TblMa').textContent = fmt(ma, 3);
 
-    // Sample 360 deg
     const N = 360;
     const samples = [];
     let peakActive = 0;
@@ -537,18 +520,17 @@
       const th = (i / N) * Math.PI * 2;
       const wf = C.computeModulationWaveforms(th, ma);
       samples.push({ th, wf });
-      const active = wf[scheme];
-      peakActive = Math.max(peakActive, Math.abs(wf.vaSin + active.vOff));
+      peakActive = Math.max(peakActive, Math.abs(wf.vaSin + wf[scheme].vOff));
     }
 
     const activeClip = peakActive > 1.0005;
     $('#meta2Pole').textContent =
-      `${schemeNames[scheme]} · ma = ${fmt(ma, 3)} · Peak = ${fmt(peakActive, 3)} pu` +
-      (activeClip ? ' [SATURATED]' : ' [LINEAR]');
+      `${schemeNames[scheme]} · m_a = ${fmt(ma, 3)} · Đỉnh = ${fmt(peakActive, 3)} pu` +
+      (activeClip ? ' [BÃO HÒA]' : ' [TUYẾN TÍNH]');
     $('#meta2Locus').textContent =
-      `SPWM limit: 1,000 | SVPWM limit: 1,155 (+15,47%)`;
+      `Ngưỡng SPWM: 1,000 | Ngưỡng SVPWM: 1,155 (+15,47%)`;
 
-    // 1. Pole Reference & Zero-Sequence Scope (640x310)
+    // 1. Điện áp cực van & thứ tự không (640x310)
     const pBox = setupCanvas($('#cv2Pole'));
     if (pBox) {
       const { ctx, w, h } = pBox;
@@ -557,11 +539,10 @@
       const pw = w - padL - padR;
       const ph = h - padT - padB;
       const midY = padT + ph / 2;
-      const yScale = ph * 0.36; // +/- 1.0 pu at +/- 0.36 ph
+      const yScale = ph * 0.36;
 
       drawGrid(ctx, padL, padT, pw, ph, 12, 4);
 
-      // +/- 1.0 pu saturation limits
       ctx.save();
       ctx.setLineDash([5, 4]);
       ctx.strokeStyle = SCOPE.lim;
@@ -574,7 +555,6 @@
       });
       ctx.restore();
 
-      // Axis labels
       ctx.fillStyle = SCOPE.lim;
       ctx.font = '10.5px Consolas, monospace';
       ctx.textAlign = 'right';
@@ -583,7 +563,6 @@
       ctx.fillStyle = SCOPE.text;
       ctx.fillText('0,00', padL - 5, midY + 3);
 
-      // Ideal sinusoidal reference vaSin dashed if different
       if (scheme !== 'spwm') {
         ctx.save();
         ctx.setLineDash([3, 3]);
@@ -600,7 +579,6 @@
         ctx.restore();
       }
 
-      // Draw va, vb, vc & zero-sequence v0
       const traces = [
         { k: 'vb', col: SCOPE.grn, lw: 1.5, dash: false },
         { k: 'vc', col: SCOPE.sp,  lw: 1.5, dash: false },
@@ -623,21 +601,19 @@
         ctx.restore();
       });
 
-      // Legend & degree axis
       ctx.textAlign = 'left';
       ctx.font = '10.5px Consolas, monospace';
-      ctx.fillStyle = SCOPE.sv;  ctx.fillText('CH1 va*', padL + 8, padT + 14);
-      ctx.fillStyle = SCOPE.grn; ctx.fillText('CH2 vb*', padL + 72, padT + 14);
-      ctx.fillStyle = SCOPE.sp;  ctx.fillText('CH3 vc*', padL + 136, padT + 14);
-      ctx.fillStyle = SCOPE.amb; ctx.fillText('-- v0 (zero-seq)', padL + 202, padT + 14);
+      ctx.fillStyle = SCOPE.sv;  ctx.fillText('Pha A', padL + 8, 16);
+      ctx.fillStyle = SCOPE.grn; ctx.fillText('Pha B', padL + 60, 16);
+      ctx.fillStyle = SCOPE.sp;  ctx.fillText('Pha C', padL + 112, 16);
+      ctx.fillStyle = SCOPE.amb; ctx.fillText('-- Thứ tự không v0', padL + 166, 16);
 
       ctx.fillStyle = SCOPE.text;
       ctx.textAlign = 'center';
       [0, 90, 180, 270, 360].forEach((d) => {
-        ctx.fillText(`${d} deg`, padL + (d / 360) * pw, h - 10);
+        ctx.fillText(`${d}°`, padL + (d / 360) * pw, h - 10);
       });
 
-      // Cursor line
       if (state.t2CursorFrac !== null) {
         const cx = padL + state.t2CursorFrac * pw;
         ctx.strokeStyle = '#E2E8F0';
@@ -649,19 +625,16 @@
       }
     }
 
-    // 2. Alpha-Beta Locus (460x310)
+    // 2. Quỹ đạo alpha-beta (460x310)
     const lBox = setupCanvas($('#cv2Locus'));
     if (lBox) {
       const { ctx, w, h } = lBox;
       clearScope(ctx, w, h);
       const cx = w / 2;
       const cy = h / 2 + 6;
-      const R = 104; // 2/3 Vdc normalized -> 4/3 pu half-dc -> wait: ab components normalized to Vdc/2=1: hex radius = 4/3?
-      // Check: for va,vb,vc in [-1,1], max alpha for (1,-1,-1) = (2/3)*(1 + 0.5 + 0.5) = 4/3!
-      // Inscribed SVPWM circle radius = 2/sqrt(3) = 1.1547; SPWM circle radius = 1.0!
+      const R = 104;
       const scaleR = R / (4 / 3);
 
-      // Axes & circles
       ctx.strokeStyle = SCOPE.grid;
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -669,7 +642,6 @@
       ctx.moveTo(cx, cy - R - 18); ctx.lineTo(cx, cy + R + 18);
       ctx.stroke();
 
-      // Hexagon boundary (radius = 4/3 in half-Vdc units -> 2/3 Vdc)
       ctx.beginPath();
       for (let i = 0; i < 6; i++) {
         const a = (i * Math.PI) / 3;
@@ -683,7 +655,6 @@
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
-      // Ideal SPWM limit circle (ma = 1.0)
       ctx.save();
       ctx.setLineDash([4, 3]);
       ctx.beginPath();
@@ -692,7 +663,6 @@
       ctx.stroke();
       ctx.restore();
 
-      // SPWM trajectory (clips to hexagon when ma > 1)
       ctx.beginPath();
       samples.forEach((s, i) => {
         const px = cx + s.wf.spwm.ab.alpha * scaleR;
@@ -704,7 +674,6 @@
       ctx.lineWidth = 1.6;
       ctx.stroke();
 
-      // Active Scheme trajectory
       ctx.beginPath();
       samples.forEach((s, i) => {
         const px = cx + s.wf[scheme].ab.alpha * scaleR;
@@ -719,12 +688,12 @@
       ctx.fillStyle = SCOPE.sp;
       ctx.font = '10.5px Consolas, monospace';
       ctx.textAlign = 'left';
-      ctx.fillText('SPWM locus (clips >1,00)', 12, 18);
+      ctx.fillText('Quỹ đạo SPWM (bão hòa >1,00)', 12, 18);
       ctx.fillStyle = SCOPE.sv;
-      ctx.fillText(`${schemeNames[scheme]} locus`, 12, 34);
+      ctx.fillText(`Quỹ đạo ${schemeNames[scheme]}`, 12, 34);
     }
 
-    // 3. Line-to-Line Output v_ab(theta) (1120x220)
+    // 3. Điện áp dây đầu ra v_ab(theta) (1120x220)
     const abBox = setupCanvas($('#cv2Line'));
     if (abBox) {
       const { ctx, w, h } = abBox;
@@ -733,7 +702,7 @@
       const pw = w - padL - padR;
       const ph = h - padT - padB;
       const midY = padT + ph / 2;
-      const yScale = ph / 4.4; // +/- 2.0 pu
+      const yScale = ph / 4.4;
 
       drawGrid(ctx, padL, padT, pw, ph, 12, 4);
 
@@ -744,14 +713,12 @@
       ctx.fillText('0,0', padL - 6, midY + 3);
       ctx.fillText('-2,0', padL - 6, midY + 2.0 * yScale + 3);
 
-      // Legend cleanly above grid box so curves never overlap labels
       ctx.textAlign = 'left';
       ctx.font = '10.5px Consolas, monospace';
-      ctx.fillStyle = SCOPE.grn; ctx.fillText('-- Ideal sin(v_ab)', padL, 17);
-      ctx.fillStyle = SCOPE.sp;  ctx.fillText('SPWM v_ab', padL + 148, 17);
-      ctx.fillStyle = SCOPE.sv;  ctx.fillText(`${schemeNames[scheme]} v_ab`, padL + 236, 17);
+      ctx.fillStyle = SCOPE.grn; ctx.fillText('-- Sin lý tưởng', padL, 17);
+      ctx.fillStyle = SCOPE.sp;  ctx.fillText('SPWM v_ab', padL + 132, 17);
+      ctx.fillStyle = SCOPE.sv;  ctx.fillText(`${schemeNames[scheme]} v_ab`, padL + 220, 17);
 
-      // Ideal pure sine reference vabSin
       ctx.save();
       ctx.setLineDash([4, 4]);
       ctx.strokeStyle = SCOPE.grn;
@@ -766,7 +733,6 @@
       ctx.stroke();
       ctx.restore();
 
-      // SPWM line-to-line
       ctx.strokeStyle = SCOPE.sp;
       ctx.lineWidth = 1.8;
       ctx.beginPath();
@@ -778,7 +744,6 @@
       });
       ctx.stroke();
 
-      // Active Scheme line-to-line
       ctx.strokeStyle = SCOPE.sv;
       ctx.lineWidth = 2.4;
       ctx.beginPath();
@@ -802,17 +767,17 @@
         ctx.stroke();
 
         $('#meta2Cursor').textContent =
-          `theta = ${idx} deg | v0 = ${fmt(s.wf[scheme].vOff, 3)} pu | ` +
-          `v_ab(${schemeNames[scheme]}) = ${fmt(s.wf[scheme].vab, 3)} pu vs SPWM = ${fmt(s.wf.spwm.vab, 3)} pu`;
+          `θ = ${idx}° | v0 = ${fmt(s.wf[scheme].vOff, 3)} pu | ` +
+          `v_ab(${schemeNames[scheme]}) = ${fmt(s.wf[scheme].vab, 3)} pu so với SPWM = ${fmt(s.wf.spwm.vab, 3)} pu`;
       }
     }
 
-    // 4. Populate Comparison Table
+    // 4. Bảng so sánh
     const rows = [
-      { key: 'spwm',   name: 'SPWM (Sinusoidal)',        law: '0',                        lim: '1,000',       sw: '1,00x (Continuous)' },
-      { key: 'svpwm',  name: 'SVPWM (7-Seg Symmetric)',  law: '-0,5*(max + min)',         lim: '1,155 (+15,5%)', sw: '1,00x (Optimal ripple)' },
-      { key: 'thipwm', name: 'THIPWM (1/6 Harmonic)',    law: '(ma/6)*sin(3*theta)',      lim: '1,155 (+15,5%)', sw: '1,00x (Continuous)' },
-      { key: 'dpwm1',  name: 'DPWM1 (Hava 60-deg Clamp)',law: 'sign(vmax)*1 - vmax',      lim: '1,155 (+15,5%)', sw: '0,67x (-33% sw loss)' }
+      { key: 'spwm',   name: 'SPWM (Sin chuẩn)',            law: '0',                        lim: '1,000',          sw: '1,00x (Đóng cắt liên tục)' },
+      { key: 'svpwm',  name: 'SVPWM (7 đoạn đối xứng)',     law: '-0,5·(max + min)',         lim: '1,155 (+15,5%)', sw: '1,00x (Tối ưu gợn dòng)' },
+      { key: 'thipwm', name: 'THIPWM (Bơm hài bậc 3)',      law: '(m_a/6)·sin(3θ)',          lim: '1,155 (+15,5%)', sw: '1,00x (Đóng cắt liên tục)' },
+      { key: 'dpwm1',  name: 'DPWM1 (Hava kẹp pha 60°)',    law: 'sign(vmax)·1 − vmax',      lim: '1,155 (+15,5%)', sw: '0,67x (Giảm 33% tổn hao)' }
     ];
     const tb = $('#tb2Body');
     if (tb) {
@@ -830,7 +795,7 @@
           <td>${r.law}</td>
           <td>${r.lim}</td>
           <td>${fmt(pk, 4)} pu</td>
-          <td class="${sat ? 'tag-warn' : 'tag-ok'}">${sat ? `CLIPPED (err=${fmt(maxErr, 3)})` : 'LINEAR (0,000 err)'}</td>
+          <td class="${sat ? 'tag-warn' : 'tag-ok'}">${sat ? `XÉN ĐỈNH (sai số=${fmt(maxErr, 3)})` : 'TUYẾN TÍNH (sai số 0,000)'}</td>
           <td>${r.sw}</td>
         </tr>`;
       }).join('');
@@ -845,7 +810,7 @@
         const rect = cv.getBoundingClientRect();
         const lw = Number(cv.dataset.lw || 640);
         const padL = sel === '#cv2Pole' ? 48 : 52;
-        const padR = sel === '#cv2Pole' ? 16 : 20;
+        const padR = 26;
         const x = ((e.clientX - rect.left) / rect.width) * lw;
         const frac = Math.max(0, Math.min(1, (x - padL) / (lw - padL - padR)));
         state.t2CursorFrac = frac;
@@ -853,14 +818,14 @@
       });
       cv.addEventListener('pointerleave', () => {
         state.t2CursorFrac = null;
-        $('#meta2Cursor').textContent = 'Move cursor over wave to inspect theta_e, v0, v_ab';
+        $('#meta2Cursor').textContent = 'Di chuột lên đồ thị để đọc giá trị tức thời θe, v0, v_ab';
         if (state.activeTab === 1) renderTab1();
       });
     });
   }
 
   // =========================================================================
-  // TAB 2: REAL SWITCHING CURRENT ODE + 2048-PT RADIX-2 FFT
+  // TAB 2: DÒNG ĐIỆN ĐÓNG CẮT & PHỔ HÀI FFT 2048 ĐIỂM
   // =========================================================================
   function ensureSwitchingSim() {
     if (!state.t3Dirty && state.t3Sim) return state.t3Sim;
@@ -883,35 +848,33 @@
     const sim = ensureSwitchingSim();
     const p = state.plant;
     $('#lbl3Ma').textContent = fmt(state.t3Ma, 2);
-    $('#lbl3Scale').textContent = state.t3Scale === 'pct' ? '% of I1' : 'dBc (Log)';
+    $('#lbl3Scale').textContent = state.t3Scale === 'pct' ? '% sóng cơ bản I1' : 'dBc (Logarit)';
     $('#meta3Time').textContent =
-      `dt = 1 us · td = ${fmt(p.td * 1e6, 1)} us · fsw = ${fmt(p.fsw / 1000, 0)} kHz · solved in ${fmt(sim.solveMs, 1)} ms`;
+      `dt = 1 µs · t_d = ${fmt(p.td * 1e6, 1)} µs · f_sw = ${fmt(p.fsw / 1000, 0)} kHz · giải ODE ${fmt(sim.solveMs, 1)} ms`;
 
-    // 1. Time-domain current + 2-ms ripple zoom (560x390)
+    // 1. Dòng điện pha & cửa sổ phóng to 2 ms (560x390)
     const tBox = setupCanvas($('#cv3Time'));
     if (tBox) {
       const { ctx, w, h } = tBox;
       clearScope(ctx, w, h);
 
-      // Determine Y-range across SPWM & SVPWM
       let iMax = 4.0;
       sim.spwm.iaWave.forEach((v) => { if (Math.abs(v) > iMax) iMax = Math.abs(v); });
       sim.svpwm.iaWave.forEach((v) => { if (Math.abs(v) > iMax) iMax = Math.abs(v); });
       iMax *= 1.18;
 
-      // Top plot: Full 20 ms cycle (y: 22..210)
       const padL = 48, padR = 16;
       const pw = w - padL - padR;
-      const topY = 22, topH = 182;
+      const topY = 26, topH = 178;
       const midTop = topY + topH / 2;
       drawGrid(ctx, padL, topY, pw, topH, 10, 4);
 
       ctx.fillStyle = SCOPE.textHi;
       ctx.font = '700 10.5px Consolas, monospace';
       ctx.textAlign = 'left';
-      ctx.fillText('FULL 50 Hz CYCLE: i_a(t) [0 - 20 ms]', padL + 6, topY + 14);
-      ctx.fillStyle = SCOPE.sp; ctx.fillText('SPWM', w - 120, topY + 14);
-      ctx.fillStyle = SCOPE.sv; ctx.fillText('SVPWM', w - 64, topY + 14);
+      ctx.fillText('CHU KỲ 50 Hz: i_a(t) [0–20 ms]', padL, 16);
+      ctx.fillStyle = SCOPE.sp; ctx.fillText('SPWM', w - 120, 16);
+      ctx.fillStyle = SCOPE.sv; ctx.fillText('SVPWM', w - 64, 16);
 
       ctx.fillStyle = SCOPE.text;
       ctx.textAlign = 'right';
@@ -919,7 +882,6 @@
       ctx.fillText('0A', padL - 5, midTop + 3);
       ctx.fillText(`-${fmt(iMax, 1)}A`, padL - 5, topY + topH - 2);
 
-      // Highlight zoom window 4..6 ms
       const zX0 = padL + (4 / 20) * pw;
       const zX1 = padL + (6 / 20) * pw;
       ctx.fillStyle = 'rgba(245, 158, 11, 0.12)';
@@ -940,8 +902,7 @@
       drawWave(sim.spwm.iaWave, SCOPE.sp, 1.8);
       drawWave(sim.svpwm.iaWave, SCOPE.sv, 2.0);
 
-      // Bottom plot: 2-ms switching ripple zoom (4..6 ms)
-      const botY = 228, botH = 136;
+      const botY = 232, botH = 132;
       drawGrid(ctx, padL, botY, pw, botH, 8, 4);
       let zMin = Infinity, zMax = -Infinity;
       [sim.spwm.iaZoom, sim.svpwm.iaZoom].forEach((arr) => {
@@ -957,7 +918,7 @@
       ctx.fillStyle = SCOPE.amb;
       ctx.font = '700 10.5px Consolas, monospace';
       ctx.textAlign = 'left';
-      ctx.fillText('2-ms ZOOM WINDOW [4,0 - 6,0 ms]: SWITCHING RIPPLE', padL + 6, botY + 14);
+      ctx.fillText('PHÓNG TO GỢN SÓNG ĐÓNG CẮT [4,0–6,0 ms]', padL, botY - 8);
 
       ctx.fillStyle = SCOPE.text;
       ctx.textAlign = 'right';
@@ -983,10 +944,10 @@
       ctx.textAlign = 'center';
       ctx.fillText('4,0 ms', padL, h - 8);
       ctx.fillText('5,0 ms', padL + pw / 2, h - 8);
-      ctx.fillText('6,0 ms', padL + pw - 14, h - 8);
+      ctx.fillText('6,0 ms', padL + pw - 16, h - 8);
     }
 
-    // 2. Live 2048-pt Cooley-Tukey FFT Spectrum H2..H40 (560x390)
+    // 2. Phổ hài FFT H2..H40 (560x390)
     const fBox = setupCanvas($('#cv3Fft'));
     if (fBox) {
       const { ctx, w, h } = fBox;
@@ -1005,7 +966,7 @@
 
       const yVal = (pct) => {
         if (!isDb) return Math.min(1, pct / maxPct);
-        const db = 20 * Math.log10(Math.max(1e-4, pct / 100)); // 0 dBc .. -80 dBc
+        const db = 20 * Math.log10(Math.max(1e-4, pct / 100));
         return Math.max(0, Math.min(1, (db + 80) / 80));
       };
 
@@ -1022,7 +983,7 @@
         ctx.fillText('0,0%', padL - 5, padT + ph);
       }
 
-      const nBins = 39; // H2..H40
+      const nBins = 39;
       const slotW = pw / nBins;
       const bw = Math.max(2, slotW * 0.38);
 
@@ -1032,8 +993,7 @@
         const hSp = yVal(sim.spwm.harms40[hIdx]) * ph;
         const hSv = yVal(sim.svpwm.harms40[hIdx]) * ph;
 
-        const isHover = state.t3HoverH === hIdx;
-        if (isHover) {
+        if (state.t3HoverH === hIdx) {
           ctx.fillStyle = 'rgba(255,255,255,0.08)';
           ctx.fillRect(x0 - 1, padT, slotW, ph);
         }
@@ -1051,28 +1011,26 @@
         }
       }
 
-      // Legend & THD readout inside header area
       ctx.textAlign = 'left';
       ctx.font = '700 10.5px Consolas, monospace';
       ctx.fillStyle = SCOPE.sp;
       ctx.fillText(`SPWM THD40 = ${fmt(sim.spwm.thd40, 2)}%`, padL, 18);
       ctx.fillStyle = SCOPE.sv;
-      ctx.fillText(`SVPWM THD40 = ${fmt(sim.svpwm.thd40, 2)}%`, padL + 160, 18);
+      ctx.fillText(`SVPWM THD40 = ${fmt(sim.svpwm.thd40, 2)}%`, padL + 165, 18);
 
       if (state.t3HoverH !== null) {
         const hk = state.t3HoverH;
         $('#meta3Fft').textContent =
-          `H${hk} (${hk * p.f1} Hz) · SPWM: ${fmt(sim.spwm.harms40[hk], 2)}% | SVPWM: ${fmt(sim.svpwm.harms40[hk], 2)}%`;
+          `Bậc H${hk} (${hk * p.f1} Hz) · SPWM: ${fmt(sim.spwm.harms40[hk], 2)}% | SVPWM: ${fmt(sim.svpwm.harms40[hk], 2)}%`;
       } else {
-        $('#meta3Fft').textContent = 'Hover spectrum bars for exact harmonic value';
+        $('#meta3Fft').textContent = 'Di chuột lên cột phổ để đọc biên độ hài';
       }
     }
 
-    // 3. Numerical FFT Table
     const rows = [
-      { name: 'SPWM',                cls: 'row-sp', tag: 'tag-sp',  d: sim.spwm },
-      { name: 'SVPWM (7-Segment)',   cls: 'row-sv', tag: 'tag-sv',  d: sim.svpwm },
-      { name: 'DPWM1 (60-deg Clamp)',cls: '',       tag: 'tag-sic', d: sim.dpwm1 }
+      { name: 'SPWM (Sin chuẩn)',         cls: 'row-sp', tag: 'tag-sp',  d: sim.spwm },
+      { name: 'SVPWM (7 đoạn đối xứng)',  cls: 'row-sv', tag: 'tag-sv',  d: sim.svpwm },
+      { name: 'DPWM1 (Kẹp pha 60°)',      cls: '',       tag: 'tag-sic', d: sim.dpwm1 }
     ];
     const tb = $('#tb3Body');
     if (tb) {
@@ -1115,7 +1073,7 @@
   }
 
   // =========================================================================
-  // TAB 3: CLOSED-LOOP FOC ODE & THERMAL ANALYZER
+  // TAB 3: FOC VÒNG KÍN & TỔN HAO NHIỆT
   // =========================================================================
   function ensureFocSim() {
     if (!state.t4Dirty && state.t4Foc) return state.t4Foc;
@@ -1146,19 +1104,19 @@
     const lossNow = C.computeLossesAtFsw(state.t4ThFsw, poutW, p.Vdc);
     const sweep = C.computeLossSweep(poutW, p.Vdc);
 
-    $('#lbl4Rpm').textContent = `${state.t4RpmRef} RPM`;
+    $('#lbl4Rpm').textContent = `${state.t4RpmRef} vòng/phút`;
     $('#lbl4Tl2').textContent = `${fmt(state.t4Tl2, 1)} N·m`;
     $('#lbl4Fc').textContent = `${state.t4FcHz} Hz`;
-    $('#lbl4Ch2').textContent = state.t4Ch2 === 'torque' ? 'Torque Te / TL' : '|Vdq| vs Vmax';
+    $('#lbl4Ch2').textContent = state.t4Ch2 === 'torque' ? 'Mô-men Te / TL' : 'Áp |Vdq| & Vmax';
     $('#lbl4ThFsw').textContent = `${state.t4ThFsw} kHz`;
     $('#lbl4Pout').textContent = `${fmt(state.t4PoutKw, 2)} kW`;
     $('#hdr4Tl2').textContent = fmt(state.t4Tl2, 1);
     $('#hdr4Pout').textContent = fmt(state.t4PoutKw, 2);
 
     $('#meta4Foc').textContent =
-      `Kp,dq = ${fmt(tn.KpDq, 2)} V/A · Ki,dq = ${fmt(tn.KiDq, 1)} V/(A·s) · PM = ${fmt(tn.PMdeg, 1)} deg`;
+      `K_p,dq = ${fmt(tn.KpDq, 2)} V/A · K_i,dq = ${fmt(tn.KiDq, 1)} V/(A·s) · Dự trữ pha = ${fmt(tn.PMdeg, 1)}°`;
 
-    // 1. Stacked MSO Scopes for FOC Step Response (640x430)
+    // 1. Đồ thị FOC vòng kín (640x430)
     const fBox = setupCanvas($('#cv4Foc'));
     if (fBox) {
       const { ctx, w, h } = fBox;
@@ -1171,14 +1129,13 @@
       const n = foc.svpwm.len;
       const tEnd = foc.params.tEnd;
 
-      // Top subplot: Rotor Speed (0 .. maxRpm)
       const maxRpm = Math.max(4200, state.t4RpmRef * 1.12);
       drawGrid(ctx, padL, topY, pw, topH, 10, 4);
 
       ctx.fillStyle = SCOPE.textHi;
       ctx.font = '700 10.5px Consolas, monospace';
       ctx.textAlign = 'left';
-      ctx.fillText('CH1: ROTOR SPEED n(t) [RPM]', padL, 16);
+      ctx.fillText('KÊNH 1: TỐC ĐỘ RÔ-TO n(t) [VÒNG/PHÚT]', padL, 16);
       ctx.fillStyle = SCOPE.sp; ctx.fillText(`SPWM (${fmt(foc.spwm.endRpm, 0)})`, w - 210, 16);
       ctx.fillStyle = SCOPE.sv; ctx.fillText(`SVPWM (${fmt(foc.svpwm.endRpm, 0)})`, w - 105, 16);
 
@@ -1188,7 +1145,6 @@
       ctx.fillText(`${Math.round(maxRpm / 2)}`, padL - 5, topY + topH / 2 + 3);
       ctx.fillText('0', padL - 5, topY + topH);
 
-      // Speed ref dashed line
       const refY = topY + topH - (state.t4RpmRef / maxRpm) * topH;
       ctx.save();
       ctx.setLineDash([4, 4]);
@@ -1199,7 +1155,6 @@
       ctx.stroke();
       ctx.restore();
 
-      // Step load marker at t = 0.25 s
       const stepX = padL + (0.25 / tEnd) * pw;
       ctx.save();
       ctx.setLineDash([3, 3]);
@@ -1232,8 +1187,8 @@
       drawSeries(foc.spwm.t, foc.spwm.rpm, 0, maxRpm, topY, topH, SCOPE.sp, 2.0);
       drawSeries(foc.svpwm.t, foc.svpwm.rpm, 0, maxRpm, topY, topH, SCOPE.sv, 2.2);
 
-      // Zoomed inset for transient 0.24..0.35 s inside top subplot
-      const ix = padL + 58, iy = topY + 86, iw = 168, ih = 86;
+      // Cửa sổ phóng to quá độ 0,24..0,35 s
+      const ix = padL + 58, iy = topY + 86, iw = 172, ih = 86;
       ctx.fillStyle = '#0F172A';
       ctx.fillRect(ix, iy, iw, ih);
       ctx.strokeStyle = '#475569';
@@ -1261,9 +1216,9 @@
       ctx.fillStyle = SCOPE.text;
       ctx.font = '9.5px Consolas, monospace';
       ctx.textAlign = 'left';
-      ctx.fillText('Zoom 0,24-0,35s', ix + 5, iy + 11);
+      ctx.fillText('Phóng to 0,24–0,35s', ix + 5, iy + 11);
 
-      // Bottom subplot: Torque OR Stator Voltage (header placed cleanly above box at y=238)
+      // Kênh dưới: Mô-men hoặc Điện áp stator
       drawGrid(ctx, padL, botY, pw, botH, 10, 4);
       if (state.t4Ch2 === 'torque') {
         let peakTe = state.t4Tl2 * 1.4;
@@ -1279,7 +1234,7 @@
         ctx.fillStyle = SCOPE.textHi;
         ctx.font = '700 10.5px Consolas, monospace';
         ctx.textAlign = 'left';
-        ctx.fillText('CH2: TORQUE Te(t) vs LOAD TL(t) [N·m]', padL, botY - 8);
+        ctx.fillText('KÊNH 2: MÔ-MEN Te(t) & TẢI TL(t) [N·m]', padL, botY - 8);
         ctx.fillStyle = SCOPE.text;
         ctx.textAlign = 'right';
         ctx.fillText(`${fmt(tMax, 0)}`, padL - 5, botY + 10);
@@ -1307,14 +1262,13 @@
         ctx.fillStyle = SCOPE.textHi;
         ctx.font = '700 10.5px Consolas, monospace';
         ctx.textAlign = 'left';
-        ctx.fillText('CH2: STATOR VOLTAGE MAGNITUDE |V_dq(t)| vs Vmax [V]', padL, botY - 8);
+        ctx.fillText('KÊNH 2: BIÊN ĐỘ ÁP |V_dq(t)| & GIỚI HẠN Vmax [V]', padL, botY - 8);
         ctx.fillStyle = SCOPE.text;
         ctx.textAlign = 'right';
         ctx.fillText(`${Math.round(vMaxPlot)}V`, padL - 5, botY + 10);
         ctx.fillText('0V', padL - 5, botY + botH);
       }
 
-      // Time axis ticks
       ctx.fillStyle = SCOPE.text;
       ctx.font = '10.5px Consolas, monospace';
       ctx.textAlign = 'center';
@@ -1322,7 +1276,6 @@
         ctx.fillText(`${fmt(tv, 2)}s`, padL + (tv / tEnd) * pw, h - 10);
       });
 
-      // Hover readout cursor
       if (state.t4CursorFrac !== null) {
         const idx = Math.min(n - 1, Math.max(0, Math.round(state.t4CursorFrac * (n - 1))));
         const cx = padL + state.t4CursorFrac * pw;
@@ -1334,19 +1287,19 @@
         ctx.stroke();
 
         ctx.fillStyle = '#0F172A';
-        ctx.fillRect(padL + 4, topY + 22, 330, 18);
+        ctx.fillRect(padL + 4, topY + 6, 360, 18);
         ctx.fillStyle = SCOPE.textHi;
         ctx.font = '10.5px Consolas, monospace';
         ctx.textAlign = 'left';
         ctx.fillText(
-          `t=${fmt(foc.svpwm.t[idx], 3)}s | SPWM:${fmt(foc.spwm.rpm[idx], 0)}rpm | SVPWM:${fmt(foc.svpwm.rpm[idx], 0)}rpm`,
+          `t=${fmt(foc.svpwm.t[idx], 3)}s | SPWM:${fmt(foc.spwm.rpm[idx], 0)} v/p | SVPWM:${fmt(foc.svpwm.rpm[idx], 0)} v/p`,
           padL + 8,
-          topY + 34
+          topY + 18
         );
       }
     }
 
-    // 2. Thermal & Switching Loss Sweep Canvas (460x430)
+    // 2. Đồ thị quét tổn hao & nhiệt độ (460x430)
     const thBox = setupCanvas($('#cv4Thermal'));
     if (thBox) {
       const { ctx, w, h } = thBox;
@@ -1357,13 +1310,12 @@
       const topY = 34, topH = 178;
       const botY = 248, botH = 152;
 
-      // Top: Total Inverter Power Loss P_tot (W) vs fsw (5..50 kHz)
       const maxP = Math.max(90, sweep[sweep.length - 1].igSp.P_tot * 1.12);
       drawGrid(ctx, padL, topY, pw, topH, 9, 4);
       ctx.fillStyle = SCOPE.textHi;
       ctx.font = '700 10.5px Consolas, monospace';
       ctx.textAlign = 'left';
-      ctx.fillText('INVERTER LOSS P_tot(fsw) [W]', padL, 14);
+      ctx.fillText('TỔN HAO NGHỊCH LƯU P_tot(fsw) [W]', padL, 14);
       ctx.font = '10px Consolas, monospace';
       ctx.fillStyle = SCOPE.sp;  ctx.fillText('Si-IGBT SPWM', padL, 26);
       ctx.fillStyle = SCOPE.sv;  ctx.fillText('Si-IGBT SVPWM', padL + 96, 26);
@@ -1390,7 +1342,6 @@
       drawSweep((pt) => pt.igSv.P_tot, topY, topH, 0, maxP, SCOPE.sv, 2.0);
       drawSweep((pt) => pt.scSv.P_tot, topY, topH, 0, maxP, SCOPE.grn, 2.2);
 
-      // Selected fsw cursor vertical line
       const selX = padL + ((state.t4ThFsw - 5) / 45) * pw;
       ctx.save();
       ctx.setLineDash([3, 3]);
@@ -1401,7 +1352,6 @@
       ctx.stroke();
       ctx.restore();
 
-      // Bottom: Junction Temperature Tj (°C) vs fsw, with 150 °C ceiling
       const maxTj = Math.max(165, sweep[sweep.length - 1].igSp.Tj * 1.05);
       const minTj = 35;
       drawGrid(ctx, padL, botY, pw, botH, 9, 4);
@@ -1419,16 +1369,16 @@
       ctx.fillStyle = SCOPE.lim;
       ctx.font = '10px Consolas, monospace';
       ctx.textAlign = 'right';
-      ctx.fillText('150 C LIMIT', padL + pw - 4, y150 - 4);
+      ctx.fillText('GIỚI HẠN 150 °C', padL + pw - 4, y150 - 4);
 
       ctx.fillStyle = SCOPE.textHi;
       ctx.font = '700 10.5px Consolas, monospace';
       ctx.textAlign = 'left';
-      ctx.fillText('JUNCTION TEMP Tj(fsw) [C]', padL, botY - 8);
+      ctx.fillText('NHIỆT ĐỘ TIẾP GIÁP Tj(fsw) [°C]', padL, botY - 8);
       ctx.fillStyle = SCOPE.text;
       ctx.textAlign = 'right';
-      ctx.fillText(`${Math.round(maxTj)}C`, padL - 5, botY + 10);
-      ctx.fillText(`${minTj}C`, padL - 5, botY + botH);
+      ctx.fillText(`${Math.round(maxTj)}°C`, padL - 5, botY + 10);
+      ctx.fillText(`${minTj}°C`, padL - 5, botY + botH);
 
       drawSweep((pt) => pt.igSp.Tj, botY, botH, minTj, maxTj, SCOPE.sp, 2.0);
       drawSweep((pt) => pt.igSv.Tj, botY, botH, minTj, maxTj, SCOPE.sv, 2.0);
@@ -1441,7 +1391,6 @@
       });
     }
 
-    // 3. FOC + Loss Breakdown Table
     const rows = [
       {
         name: 'FOC + SPWM | IKW25N120H3 (Si-IGBT)',
@@ -1493,7 +1442,7 @@
     cv.addEventListener('pointermove', (e) => {
       const rect = cv.getBoundingClientRect();
       const lw = Number(cv.dataset.lw || 640);
-      const padL = 52, padR = 16;
+      const padL = 52, padR = 20;
       const x = ((e.clientX - rect.left) / rect.width) * lw;
       state.t4CursorFrac = Math.max(0, Math.min(1, (x - padL) / (lw - padL - padR)));
       if (state.activeTab === 3) renderTab3();
@@ -1505,7 +1454,7 @@
   }
 
   // =========================================================================
-  // CSV EXPORT
+  // XUẤT DỮ LIỆU CSV
   // =========================================================================
   function downloadCsv(filename, lines) {
     const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
@@ -1521,43 +1470,43 @@
 
   function exportActiveCsv() {
     if (state.activeTab === 0) {
-      const lines = ['angle_deg,sector,N,T1_us,T2_us,T0_us,Ta_pct,Tb_pct,Tc_pct,err_V'];
+      const lines = ['goc_do,sector,N,T1_us,T2_us,T0_us,Ta_pct,Tb_pct,Tc_pct,sai_so_V'];
       const TsUs = 1e6 / state.plant.fsw;
       for (let d = 0; d < 360; d += 5) {
         const r = (d * Math.PI) / 180;
         const o = C.computeSVPWM(state.t1MagV * Math.cos(r), state.t1MagV * Math.sin(r), state.plant.Vdc, TsUs);
         lines.push(`${d},${o.sector},${o.N},${o.T1.toFixed(4)},${o.T2.toFixed(4)},${o.T0.toFixed(4)},${(o.da * 100).toFixed(2)},${(o.db * 100).toFixed(2)},${(o.dc * 100).toFixed(2)},${o.errMag.toExponential(3)}`);
       }
-      downloadCsv('svpwm_sector_sweep.csv', lines);
+      downloadCsv('svpwm_quet_sector.csv', lines);
     } else if (state.activeTab === 1) {
-      const lines = ['theta_deg,va_sin,v0_svpwm,v0_dpwm1,vab_spwm,vab_svpwm,vab_dpwm1'];
+      const lines = ['goc_theta_do,va_sin,v0_svpwm,v0_dpwm1,vab_spwm,vab_svpwm,vab_dpwm1'];
       for (let d = 0; d <= 360; d += 5) {
         const wf = C.computeModulationWaveforms((d * Math.PI) / 180, state.t2Ma);
         lines.push(`${d},${wf.vaSin.toFixed(4)},${wf.svpwm.vOff.toFixed(4)},${wf.dpwm1.vOff.toFixed(4)},${wf.spwm.vab.toFixed(4)},${wf.svpwm.vab.toFixed(4)},${wf.dpwm1.vab.toFixed(4)}`);
       }
-      downloadCsv('modulation_waveforms.csv', lines);
+      downloadCsv('dang_song_dieu_che.csv', lines);
     } else if (state.activeTab === 2) {
       const sim = ensureSwitchingSim();
-      const lines = ['harmonic,freq_Hz,SPWM_pct,SVPWM_pct,DPWM1_pct'];
+      const lines = ['bac_hai,tan_so_Hz,SPWM_pct,SVPWM_pct,DPWM1_pct'];
       for (let h = 1; h <= 40; h++) {
         const sp = h === 1 ? 100 : sim.spwm.harms40[h];
         const sv = h === 1 ? 100 : sim.svpwm.harms40[h];
         const dp = h === 1 ? 100 : sim.dpwm1.harms40[h];
         lines.push(`${h},${h * state.plant.f1},${sp.toFixed(4)},${sv.toFixed(4)},${dp.toFixed(4)}`);
       }
-      downloadCsv('switching_fft_spectrum.csv', lines);
+      downloadCsv('pho_hai_fft_dong_cat.csv', lines);
     } else {
       const foc = ensureFocSim();
-      const lines = ['time_s,rpm_spwm,rpm_svpwm,te_spwm_Nm,te_svpwm_Nm,tl_Nm'];
+      const lines = ['thoi_gian_s,toc_do_spwm_rpm,toc_do_svpwm_rpm,momen_spwm_Nm,momen_svpwm_Nm,tai_TL_Nm'];
       for (let i = 0; i < foc.svpwm.len; i++) {
         lines.push(`${foc.svpwm.t[i].toFixed(4)},${foc.spwm.rpm[i].toFixed(2)},${foc.svpwm.rpm[i].toFixed(2)},${foc.spwm.te[i].toFixed(3)},${foc.svpwm.te[i].toFixed(3)},${foc.svpwm.tl[i].toFixed(2)}`);
       }
-      downloadCsv('foc_step_response.csv', lines);
+      downloadCsv('dap_ung_foc_nhay_tai.csv', lines);
     }
   }
 
   // =========================================================================
-  // NAVIGATION & PARAMETER BINDINGS
+  // ĐIỀU HƯỚNG & GẮN SỰ KIỆN
   // =========================================================================
   function switchTab(idx) {
     state.activeTab = Math.max(0, Math.min(3, idx));
@@ -1591,7 +1540,6 @@
     state.plant.td = Math.max(0, Math.min(5, Number($('#inTd').value) ?? 1.0)) * 1e-6;
     state.plant.psiF = Math.max(0.05, Math.min(0.6, Number($('#inPsiF').value) || 0.185));
 
-    // Clamp Tab 0 slider max to 2/3 * Vdc
     const hexMax = Math.floor((2 / 3) * state.plant.Vdc);
     $('#sl1Mag').max = String(hexMax);
     if (state.t1MagV > hexMax) {
@@ -1619,11 +1567,11 @@
     });
     $('#btnExportCsv')?.addEventListener('click', exportActiveCsv);
 
-    // Tab 0 controls
+    // Tab 0
     $('#sl1Mag')?.addEventListener('input', (e) => { state.t1MagV = Number(e.target.value); });
     $('#sl1Ang')?.addEventListener('input', (e) => {
       state.t1Sweep = false;
-      $('#btn1Sweep').textContent = 'Auto Sweep: OFF';
+      $('#btn1Sweep').textContent = 'Tự động quét góc: TẮT';
       $('#btn1Sweep').classList.remove('active');
       state.t1AngDeg = Number(e.target.value);
     });
@@ -1631,11 +1579,11 @@
       state.t1Sweep = !state.t1Sweep;
       const b = $('#btn1Sweep');
       b.classList.toggle('active', state.t1Sweep);
-      b.textContent = state.t1Sweep ? 'Auto Sweep: ON' : 'Auto Sweep: OFF';
+      b.textContent = state.t1Sweep ? 'Tự động quét góc: BẬT' : 'Tự động quét góc: TẮT';
     });
     $('#btn1PresetAppB')?.addEventListener('click', () => {
       state.t1Sweep = false;
-      $('#btn1Sweep').textContent = 'Auto Sweep: OFF';
+      $('#btn1Sweep').textContent = 'Tự động quét góc: TẮT';
       $('#btn1Sweep').classList.remove('active');
       state.t1MagV = 160;
       state.t1AngDeg = 25;
@@ -1648,7 +1596,7 @@
     });
     setupTab0Drag();
 
-    // Tab 1 controls
+    // Tab 1
     $$('#schemePad .seg-btn').forEach((b) => {
       b.addEventListener('click', () => {
         state.t2Scheme = b.dataset.scheme;
@@ -1670,7 +1618,7 @@
     $('#btn2Ma115')?.addEventListener('click', () => setT2Ma(1.1547));
     bindTab1Cursors();
 
-    // Tab 2 controls
+    // Tab 2
     $('#sl3Ma')?.addEventListener('input', (e) => {
       state.t3Ma = Number(e.target.value);
       state.t3Dirty = true;
@@ -1708,7 +1656,7 @@
     });
     bindTab2Hover();
 
-    // Tab 3 controls
+    // Tab 3
     $('#sl4Rpm')?.addEventListener('input', (e) => {
       state.t4RpmRef = Number(e.target.value);
       state.t4Dirty = true;
@@ -1756,7 +1704,6 @@
     requestAnimationFrame(tick);
   }
 
-  // Boot
   syncPlantInputsFromState();
   updateTopSpec();
   bindAll();
